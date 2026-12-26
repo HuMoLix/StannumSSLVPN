@@ -1,0 +1,69 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Stannum SSLVPN",
+  "version": "1.0.0",
+  "identifier": "com.stannum.sslvpn",
+  "build": {
+    "beforeDevCommand": "npm --prefix ../vite-src run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm --prefix ../vite-src run build",
+    "frontendDist": "../vite-src/dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Stannum SSLVPN",
+        "width": 800,
+        "height": 600,
+        "resizable": false,
+        "maximizable": false,
+        "decorations": false,
+        "fullscreen": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "publisher": "Stannum",
+    "copyright": "Copyright © 2026 Stannum",
+    "shortDescription": "Stannum SSLVPN desktop client (Rust + Tauri 2 + Vite)",
+    "longDescription": "Windows SSLVPN desktop client built with a Rust logic backend, Vite + React + TypeScript frontend, and native Tauri 2 NSIS installer.",
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "perMachine",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": false,
+        "startMenuFolder": "Stannum SSLVPN",
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/HuMoLix/StannumSSLVPN/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJEMjQ3QTZDNTc3MkE4NTgKUldSWXFISlhiSG9rTFY2ZU9jeDNqaDdYWkhoS3dOYmtMS3hlYzJueWlVYWduNTR2UUo1dTRLZFUK",
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

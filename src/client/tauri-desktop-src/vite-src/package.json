@@ -1,0 +1,31 @@
+{
+  "name": "stannum-sslvpn",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stannum SSLVPN — Rust + Tauri 2 + Vite + Vue 3 + Naive UI desktop client",
+  "scripts": {
+    "gen:version": "node ../../../../scripts/gen-build-info.mjs",
+    "gen:latest": "node ../../../../scripts/gen-latest-json.mjs",
+    "dev": "vite",
+    "build": "node -e \"import('node:fs').then(async fs=>{const p='../../../../scripts/gen-build-info.mjs';if(fs.existsSync(p)){const cp=await import('node:child_process');cp.execFileSync(process.execPath,[p],{stdio:'inherit'});}})\" && vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "node -e \"import('node:child_process').then(async cp=>{const path=await import('node:path');const bin=path.resolve('node_modules/@tauri-apps/cli/tauri.js');const r=cp.spawnSync(process.execPath,[bin,...process.argv.slice(1)],{cwd:path.resolve('..','desktop-src'),stdio:'inherit'});process.exit(r.status??1);})\"",
+    "tauri:dev": "npm run tauri -- dev",
+    "tauri:build": "npm run tauri -- build"
+  },
+  "dependencies": {
+    "@fontsource-variable/google-sans": "^5.3.5",
+    "@fontsource/google-sans-code": "^5.3.3",
+    "@tauri-apps/api": "^2",
+    "naive-ui": "^2.41.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.2.0",
+    "vue-tsc": "^2.2.0"
+  }
+}

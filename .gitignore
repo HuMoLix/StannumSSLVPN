@@ -1,0 +1,17 @@
+# Local build scripts
+scripts/
+
+# Node / Vite
+**/node_modules/
+**/dist/
+
+# Rust / Tauri
+**/target/
+src/client/tauri-desktop-src/desktop-src/gen/schemas/
+
+# IDE / OS
+.vscode/
+.vs/
+*.user
+Thumbs.db
+.DS_Store

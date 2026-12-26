@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Frame">
+<path id="Vector" d="M4 4H5V6H4V4Z" fill="#8E8E93"/>
+<path id="Vector_2" d="M4 7H5V9H4V7Z" fill="#8E8E93"/>
+<path id="Vector_3" d="M7 4H8V6H7V4Z" fill="#8E8E93"/>
+<path id="Vector_4" d="M7 7H8V9H7V7Z" fill="#8E8E93"/>
+<path id="Vector_5" d="M4 10H5V12H4V10Z" fill="#8E8E93"/>
+<path id="Vector_6" d="M7 10H8V12H7V10Z" fill="#8E8E93"/>
+<path id="Vector_7" d="M15 11H10.915L12.205 12.295L11.5 13L9 10.5L11.5 8L12.205 8.705L10.915 10H15V11Z" fill="#8E8E93"/>
+<path id="Vector_8" d="M9.5 6H13.585L12.295 7.295L13 8L15.5 5.5L13 3L12.295 3.705L13.585 5H9.5V6Z" fill="#8E8E93"/>
+<path id="Vector_9" d="M14 13V14H2V2H10V3H11V2C11 1.73478 10.8946 1.48043 10.7071 1.29289C10.5196 1.10536 10.2652 1 10 1H2C1.73478 1 1.48043 1.10536 1.29289 1.29289C1.10536 1.48043 1 1.73478 1 2V15H15V13H14Z" fill="#8E8E93"/>
+</g>
+</svg>
