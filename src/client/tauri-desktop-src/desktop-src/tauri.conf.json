@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Stannum SSLVPN",
-  "version": "1.0.0",
+  "version": "2026.1226.49894",
   "identifier": "com.stannum.sslvpn",
   "build": {
     "beforeDevCommand": "npm --prefix ../vite-src run dev",
@@ -35,12 +35,13 @@
     "copyright": "Copyright © 2026 Stannum",
     "shortDescription": "Stannum SSLVPN desktop client (Rust + Tauri 2 + Vite)",
     "longDescription": "Windows SSLVPN desktop client built with a Rust logic backend, Vite + React + TypeScript frontend, and native Tauri 2 NSIS installer.",
-    "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.ico"
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
     ],
     "windows": {
       "webviewInstallMode": {
@@ -48,7 +49,10 @@
       },
       "nsis": {
         "installMode": "perMachine",
-        "languages": ["SimpChinese", "English"],
+        "languages": [
+          "SimpChinese",
+          "English"
+        ],
         "displayLanguageSelector": false,
         "startMenuFolder": "Stannum SSLVPN",
         "installerIcon": "icons/icon.ico"

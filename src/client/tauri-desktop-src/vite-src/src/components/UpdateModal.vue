@@ -83,7 +83,7 @@ function handleClose() {
         <div v-if="updateInfo" class="update-version-row">
           <span class="update-version-label">版本变更</span>
           <span class="update-version-val">
-            v{{ updateInfo.currentVersion }} -&gt; v{{ updateInfo.latestVersion }}
+            {{ updateInfo.currentVersion }} -&gt; {{ updateInfo.latestVersion }}
           </span>
         </div>
 

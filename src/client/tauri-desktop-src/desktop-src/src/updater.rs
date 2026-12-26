@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use stannum_core::state::AppState;
+use stannum_core::version::format_display_version;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::UpdaterExt;
 
@@ -109,7 +110,7 @@ pub async fn check_for_update(
     app: &AppHandle,
     _state: &UpdaterState,
 ) -> Result<UpdaterCheckResult, String> {
-    let current_version = app.package_info().version.to_string();
+    let current_version = format_display_version(&app.package_info().version.to_string());
 
     if let Err(reason) = validate_endpoints(app) {
         push_app_log(app, "WARN", &format!("updater disabled: {reason}"));
@@ -135,14 +136,14 @@ pub async fn check_for_update(
 
     match updater.check().await {
         Ok(Some(update)) => {
-            let latest_version = update.version.clone();
+            let latest_version = format_display_version(&update.version.to_string());
             let notes = update.body.clone().unwrap_or_default();
             let pub_date = update.date.map(|d| d.to_string());
 
             push_app_log(
                 app,
                 "INFO",
-                &format!("update available: v{current_version} -> v{latest_version}"),
+                &format!("update available: {current_version} -> {latest_version}"),
             );
 
             Ok(UpdaterCheckResult {
@@ -151,7 +152,7 @@ pub async fn check_for_update(
                 latest_version: latest_version.clone(),
                 notes,
                 pub_date,
-                message: format!("发现新版本 v{latest_version}"),
+                message: format!("发现新版本 {latest_version}"),
                 configured: true,
             })
         }
@@ -159,7 +160,7 @@ pub async fn check_for_update(
             push_app_log(
                 app,
                 "INFO",
-                &format!("updater check: already latest (v{current_version})"),
+                &format!("updater check: already latest ({current_version})"),
             );
             Ok(UpdaterCheckResult {
                 has_update: false,
@@ -167,7 +168,7 @@ pub async fn check_for_update(
                 latest_version: current_version.clone(),
                 notes: String::new(),
                 pub_date: None,
-                message: format!("当前已是最新版本 v{current_version}"),
+                message: format!("当前已是最新版本 {current_version}"),
                 configured: true,
             })
         }
@@ -224,8 +225,8 @@ pub async fn install_pending_update(
         })?
         .ok_or_else(|| "当前已是最新版本".to_string())?;
 
-    let target_version = update.version.clone();
-    push_app_log(app, "INFO", &format!("downloading update v{target_version}"));
+    let target_version = format_display_version(&update.version.to_string());
+    push_app_log(app, "INFO", &format!("downloading update {target_version}"));
 
     let _ = app.emit(
         "updater://progress",
@@ -289,7 +290,7 @@ pub async fn install_pending_update(
         push_app_log(
             app,
             "ERROR",
-            &format!("update v{target_version} failed: {err}"),
+            &format!("update {target_version} failed: {err}"),
         );
         return Err(format_updater_error("下载或安装更新", &err));
     }

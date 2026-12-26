@@ -1,6 +1,6 @@
 [package]
 name = "stannum-sslvpn"
-version = "1.0.0"
+version = "2026.1226.49894"
 description = "Stannum SSLVPN — Rust + Tauri 2 + Vite desktop client"
 authors = ["Stannum Team"]
 edition = "2021"

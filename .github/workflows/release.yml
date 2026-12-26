@@ -1,0 +1,408 @@
+name: Release Cross-Platform
+
+on:
+  push:
+    tags:
+      - 'v20[0-9][0-9]*'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Build tag (vYYYYMMDDHHMM[a-z]). Leave empty to auto-generate (UTC+8).'
+        required: false
+        type: string
+      prerelease:
+        description: 'Mark release as prerelease'
+        required: false
+        default: false
+        type: boolean
+      draft:
+        description: 'Create release as draft'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      version_tag: ${{ steps.meta.outputs.version_tag }}
+      semver: ${{ steps.meta.outputs.semver }}
+      build_date: ${{ steps.meta.outputs.build_date }}
+      build_hash: ${{ steps.meta.outputs.build_hash }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      is_draft: ${{ steps.meta.outputs.is_draft }}
+    steps:
+      - name: Compute build tag and reversible SemVer
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.version_tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+        run: |
+          node <<'EOF'
+          const crypto = require('node:crypto');
+          const fs = require('node:fs');
+
+          function pad2(n) { return String(n).padStart(2, '0'); }
+
+          let tag = process.env.EVENT_NAME === 'push'
+            ? process.env.REF_NAME
+            : (process.env.INPUT_TAG || '').trim();
+
+          if (!tag) {
+            const cst = new Date(Date.now() + 8 * 3600 * 1000);
+            tag = `v${cst.getUTCFullYear()}${pad2(cst.getUTCMonth() + 1)}${pad2(cst.getUTCDate())}${pad2(cst.getUTCHours())}${pad2(cst.getUTCMinutes())}a`;
+          }
+
+          const m = tag.match(/^v(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})([a-z])$/);
+          if (!m) {
+            throw new Error(`Invalid build tag "${tag}". Expected format: vYYYYMMDDHHMM[a-z]`);
+          }
+          const year = Number(m[1]);
+          const month = Number(m[2]);
+          const day = Number(m[3]);
+          const hour = Number(m[4]);
+          const minute = Number(m[5]);
+          const letterIdx = m[6].charCodeAt(0) - 97;
+          if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) {
+            throw new Error(`Out-of-range timestamp in build tag "${tag}".`);
+          }
+
+          const semver = `${year}.${month * 100 + day}.${(hour * 100 + minute) * 26 + letterIdx}`;
+          const buildDate = `${m[1]}-${m[2]}-${m[3]}`;
+          const buildHash = crypto.createHash('md5').update(tag, 'utf8').digest('hex');
+
+          const lines = [
+            `version_tag=${tag}`,
+            `semver=${semver}`,
+            `build_date=${buildDate}`,
+            `build_hash=${buildHash}`,
+            `is_prerelease=${process.env.INPUT_PRERELEASE === 'true' ? 'true' : 'false'}`,
+            `is_draft=${process.env.INPUT_DRAFT === 'true' ? 'true' : 'false'}`,
+          ];
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n');
+          console.log(lines.join('\n'));
+          EOF
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform_key: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            arch_label: x64
+            bundle_subdir: nsis
+            updater_ext: -setup.exe
+            extra_exts: ''
+          - platform_key: darwin-aarch64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            arch_label: aarch64
+            bundle_subdir: macos
+            updater_ext: .app.tar.gz
+            extra_exts: .dmg
+          - platform_key: darwin-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            arch_label: x64
+            bundle_subdir: macos
+            updater_ext: .app.tar.gz
+            extra_exts: .dmg
+          - platform_key: linux-x86_64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            arch_label: amd64
+            bundle_subdir: appimage
+            updater_ext: .AppImage
+            extra_exts: .deb
+
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Verify signing key secret
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Missing repository secret TAURI_SIGNING_PRIVATE_KEY (add contents of ~/.tauri/stannum-sslvpn.key in Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: src/client/tauri-desktop-src/vite-src/package-lock.json
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src/client/tauri-desktop-src/desktop-src -> target
+          key: ${{ matrix.target }}
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils
+
+      - name: Inject unified build tag and SemVer
+        env:
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
+          SEMVER: ${{ needs.prepare.outputs.semver }}
+          BUILD_DATE: ${{ needs.prepare.outputs.build_date }}
+          BUILD_HASH: ${{ needs.prepare.outputs.build_hash }}
+        run: |
+          node <<'EOF'
+          const fs = require('node:fs');
+          const tag = process.env.VERSION_TAG;
+          const semver = process.env.SEMVER;
+          const buildDate = process.env.BUILD_DATE;
+          const buildHash = process.env.BUILD_HASH;
+          const shortHash = buildHash.slice(0, 7);
+
+          const rustOut = 'src/client/rust-src/src/build_info.rs';
+          fs.writeFileSync(
+            rustOut,
+            `// Auto-generated by release CI.\npub const APP_VERSION_TAG: &str = "${tag}";\npub const APP_SEMVER: &str = "${semver}";\npub const BUILD_DATE: &str = "${buildDate}";\npub const BUILD_HASH: &str = "${buildHash}";\n`,
+            'utf8',
+          );
+
+          const tsOut = 'src/client/tauri-desktop-src/vite-src/src/generated/buildInfo.ts';
+          fs.mkdirSync('src/client/tauri-desktop-src/vite-src/src/generated', { recursive: true });
+          fs.writeFileSync(
+            tsOut,
+            `// Auto-generated by release CI.\nexport const BUILD_VERSION = '${tag}';\nexport const BUILD_SEMVER = '${semver}';\nexport const BUILD_DATE = '${buildDate}';\nexport const BUILD_HASH = '${buildHash}';\nexport const BUILD_HASH_SHORT = '${shortHash}';\n`,
+            'utf8',
+          );
+
+          for (const cargoPath of [
+            'src/client/rust-src/Cargo.toml',
+            'src/client/tauri-desktop-src/desktop-src/Cargo.toml',
+          ]) {
+            const text = fs.readFileSync(cargoPath, 'utf8');
+            fs.writeFileSync(cargoPath, text.replace(/^version = ".*"$/m, `version = "${semver}"`), 'utf8');
+          }
+
+          for (const jsonPath of [
+            'src/client/tauri-desktop-src/desktop-src/tauri.conf.json',
+            'src/client/tauri-desktop-src/vite-src/package.json',
+          ]) {
+            const data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+            data.version = semver;
+            fs.writeFileSync(jsonPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+          }
+
+          const lockPath = 'src/client/tauri-desktop-src/vite-src/package-lock.json';
+          if (fs.existsSync(lockPath)) {
+            const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+            lock.version = semver;
+            if (lock.packages && lock.packages['']) lock.packages[''].version = semver;
+            fs.writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`, 'utf8');
+          }
+
+          console.log(`Injected ${tag} (semver ${semver}, hash ${shortHash})`);
+          EOF
+
+      - name: Install frontend dependencies
+        run: npm --prefix src/client/tauri-desktop-src/vite-src ci
+
+      - name: Run Rust core unit tests
+        run: cargo test --manifest-path src/client/rust-src/Cargo.toml
+
+      - name: Build and sign Tauri bundle
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm --prefix src/client/tauri-desktop-src/vite-src run tauri -- build --target "${{ matrix.target }}"
+
+      - name: Collect signed release assets
+        env:
+          PLATFORM_KEY: ${{ matrix.platform_key }}
+          TARGET: ${{ matrix.target }}
+          ARCH_LABEL: ${{ matrix.arch_label }}
+          BUNDLE_SUBDIR: ${{ matrix.bundle_subdir }}
+          UPDATER_EXT: ${{ matrix.updater_ext }}
+          EXTRA_EXTS: ${{ matrix.extra_exts }}
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
+          SEMVER: ${{ needs.prepare.outputs.semver }}
+        run: |
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const bundleRoot = path.join('src/client/tauri-desktop-src/desktop-src/target', process.env.TARGET, 'release/bundle');
+          const outDir = 'release-assets';
+          fs.mkdirSync(outDir, { recursive: true });
+
+          function walk(dir) {
+            if (!fs.existsSync(dir)) return [];
+            const res = [];
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) res.push(...walk(full));
+              else res.push(full);
+            }
+            return res;
+          }
+
+          const allFiles = walk(bundleRoot);
+          console.log('Bundle files:\n' + allFiles.join('\n'));
+
+          const updaterExt = process.env.UPDATER_EXT;
+          const sigSuffix = `${updaterExt}.sig`;
+          const sigPath = allFiles.find((f) => f.endsWith(sigSuffix));
+          if (!sigPath) {
+            throw new Error(`Missing updater signature (*${sigSuffix}) under ${bundleRoot}`);
+          }
+          const artifactPath = sigPath.slice(0, -4);
+          if (!fs.existsSync(artifactPath)) {
+            throw new Error(`Missing updater artifact: ${artifactPath}`);
+          }
+
+          const tag = process.env.VERSION_TAG;
+          const arch = process.env.ARCH_LABEL;
+          const normalizedUpdaterName = `Stannum.SSLVPN_${tag}_${arch}${updaterExt}`;
+          fs.copyFileSync(artifactPath, path.join(outDir, normalizedUpdaterName));
+          fs.copyFileSync(sigPath, path.join(outDir, `${normalizedUpdaterName}.sig`));
+
+          const extraExts = (process.env.EXTRA_EXTS || '').split(',').filter(Boolean);
+          for (const ext of extraExts) {
+            const matches = allFiles.filter((f) => f.endsWith(ext) && !f.endsWith('.sig'));
+            for (const filePath of matches) {
+              const normalizedExtraName = `Stannum.SSLVPN_${tag}_${arch}${ext}`;
+              fs.copyFileSync(filePath, path.join(outDir, normalizedExtraName));
+            }
+          }
+
+          const signature = fs.readFileSync(sigPath, 'utf8').trim();
+          fs.writeFileSync(
+            path.join(outDir, `meta-${process.env.PLATFORM_KEY}.json`),
+            JSON.stringify({
+              platformKey: process.env.PLATFORM_KEY,
+              fileName: normalizedUpdaterName,
+              signature,
+            }, null, 2) + '\n',
+            'utf8',
+          );
+          console.log(`Collected assets for ${process.env.PLATFORM_KEY}:`, fs.readdirSync(outDir));
+          EOF
+
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform_key }}
+          path: release-assets/
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist-artifacts
+          merge-multiple: true
+
+      - name: Generate unified latest.json
+        env:
+          REPO: ${{ github.repository }}
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
+          SEMVER: ${{ needs.prepare.outputs.semver }}
+        run: |
+          node <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+
+          const dir = 'dist-artifacts';
+          const outDir = 'publish-assets';
+          fs.mkdirSync(outDir, { recursive: true });
+
+          const platforms = {};
+          const tag = process.env.VERSION_TAG;
+          const repo = process.env.REPO;
+
+          for (const name of fs.readdirSync(dir)) {
+            const full = path.join(dir, name);
+            if (name.startsWith('meta-') && name.endsWith('.json')) {
+              const meta = JSON.parse(fs.readFileSync(full, 'utf8'));
+              platforms[meta.platformKey] = {
+                signature: meta.signature,
+                url: `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(meta.fileName)}`,
+              };
+            } else {
+              fs.copyFileSync(full, path.join(outDir, name));
+            }
+          }
+
+          if (Object.keys(platforms).length === 0) {
+            throw new Error('No platform metadata found to generate latest.json');
+          }
+
+          const latest = {
+            version: process.env.SEMVER,
+            notes: `Stannum SSLVPN ${tag}`,
+            pub_date: new Date().toISOString(),
+            platforms,
+          };
+          fs.writeFileSync(path.join(outDir, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`, 'utf8');
+          console.log('Generated latest.json:\n', JSON.stringify({ ...latest, platforms: Object.keys(platforms) }, null, 2));
+          console.log('Files to publish:\n', fs.readdirSync(outDir).join('\n'));
+          EOF
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.version_tag }}
+          COMMIT_SHA: ${{ github.sha }}
+          IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
+          IS_DRAFT: ${{ needs.prepare.outputs.is_draft }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" publish-assets/* --clobber --repo "$REPO"
+          else
+            EXTRA_FLAGS=()
+            if [ "$IS_PRERELEASE" = "true" ]; then EXTRA_FLAGS+=(--prerelease); fi
+            if [ "$IS_DRAFT" = "true" ]; then EXTRA_FLAGS+=(--draft); fi
+            gh release create "$TAG" publish-assets/* \
+              --repo "$REPO" \
+              --target "$COMMIT_SHA" \
+              --title "Stannum SSLVPN $TAG" \
+              --notes "Cross-platform release $TAG (Windows x64 / macOS arm64 & x64 / Linux x64)." \
+              "${EXTRA_FLAGS[@]}"
+          fi

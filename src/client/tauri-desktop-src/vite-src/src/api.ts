@@ -301,8 +301,8 @@ export async function checkUpdate(): Promise<UpdateCheckResult> {
   if (isTauri()) return invoke<UpdateCheckResult>('check_update');
   return {
     hasUpdate: false,
-    currentVersion: '1.0.0',
-    latestVersion: '1.0.0',
+    currentVersion: BUILD_VERSION,
+    latestVersion: BUILD_VERSION,
     notes: '',
     pubDate: null,
     message: `浏览器预览模式不支持自动更新（构建 ${BUILD_VERSION}）`,
