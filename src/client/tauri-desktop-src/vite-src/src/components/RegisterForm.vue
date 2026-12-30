@@ -43,7 +43,7 @@ function handleSubmit() {
 
 <template>
   <form class="login-form-wrap" novalidate @submit.prevent="handleSubmit">
-    <div class="login-field-stack">
+    <div class="login-form-card">
       <ServerHistoryInput
         v-model:value="server"
         :history="loginPrefs.serverHistory"
@@ -67,7 +67,16 @@ function handleSubmit() {
         placeholder="请输入账号"
         clearable
         @update:value="emit('clearFeedback')"
-      />
+      >
+        <template #prefix>
+          <span class="login-input-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="6.8" r="3.2" />
+              <path d="M4 16.5c.8-3.1 3.1-4.8 6-4.8s5.2 1.7 6 4.8" />
+            </svg>
+          </span>
+        </template>
+      </NInput>
 
       <NInput
         v-model:value="activationCode"
@@ -81,23 +90,32 @@ function handleSubmit() {
         placeholder="请输入激活码"
         clearable
         @update:value="emit('clearFeedback')"
-      />
+      >
+        <template #prefix>
+          <span class="login-input-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="7" cy="10" r="3.2" />
+              <path d="M10.2 10H17M14.5 10v2.5M17 10v2" />
+            </svg>
+          </span>
+        </template>
+      </NInput>
     </div>
 
     <div class="register-meta-row">
       <button type="button" class="sn-link-btn" @click="emit('backToLogin')">
-        已有账号？返回登录
+        返回登录
       </button>
     </div>
 
     <NButton
-      class="login-submit-btn sn-btn-cta"
+      class="login-submit-btn"
       type="primary"
       attr-type="submit"
       :loading="submitting"
       :disabled="submitting"
     >
-      {{ submitting ? '注册中' : '注册' }}
+      {{ submitting ? '注册中' : '激活并注册' }}
     </NButton>
 
     <AgreementBar

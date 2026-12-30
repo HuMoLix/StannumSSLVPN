@@ -1,7 +1,16 @@
-export type ConnectionStatus = 'offline' | 'connecting' | 'online';
-export type SplitMode = 'split' | 'global';
+export type ConnectionStatus = 'offline' | 'connecting' | 'online' | 'disconnecting';
+export type TunnelMode = 'rule' | 'global';
+export type ProxyMode = 'direct' | 'proxy' | 'block';
 export type CloseAction = 'tray' | 'exit';
 export type NavTab = 'connection' | 'profile' | 'settings' | 'about';
+
+export interface AppSplitRule {
+  id: string;
+  name: string;
+  applications: string;
+  action: ProxyMode;
+  enabled: boolean;
+}
 
 export interface GatewayOption {
   host: string;
@@ -28,6 +37,8 @@ export interface ConnectionInfo {
   routeCount: number;
   upBytes: number;
   downBytes: number;
+  remainingBytes: number;
+  unlimitedTraffic: boolean;
   upKbps: number;
   downKbps: number;
   history: TrafficSample[];
@@ -40,9 +51,12 @@ export interface LicenseKeyRecord {
   duration: string;
 }
 
+export type UserRole = '超级管理员' | '管理员' | 'VIP' | '普通用户' | '封禁';
+
 export interface ProfileInfo {
   username: string;
   role: string;
+  unlimitedAccess: boolean;
   activatedAt: string;
   licenseKeyMasked: string;
   licenseKeyFull: string;
@@ -57,7 +71,10 @@ export interface AppSettings {
   autoStart: boolean;
   autoReconnect: boolean;
   closeAction: CloseAction;
-  splitMode: SplitMode;
+  rememberCloseAction: boolean;
+  tunnelMode: TunnelMode;
+  splitDefaultAction: ProxyMode;
+  splitRules: AppSplitRule[];
   networkOptimizeMtu: boolean;
   tlsVerify: boolean;
   debugMode: boolean;
@@ -85,6 +102,7 @@ export interface AboutInfo {
 export interface LoginPrefs {
   savedServer: string;
   savedAccount: string;
+  savedPassword: string;
   rememberPassword: boolean;
   autoLogin: boolean;
   agreedTerms: boolean;
@@ -144,4 +162,82 @@ export interface AppSnapshot {
   about: AboutInfo;
   loginPrefs: LoginPrefs;
   gateways: GatewayOption[];
+}
+
+export type AdminTab = 'licenses' | 'users' | 'system' | 'audit';
+export type AdminLicenseStatus = 'unused' | 'used' | 'revoked';
+export type AdminUserStatus = 'active' | 'disabled';
+
+export interface AdminLicenseItem {
+  code: string;
+  durationDays: number;
+  quotaGb: number;
+  speedLimitEnabled: boolean;
+  speedLimitMbps: number | null;
+  status: AdminLicenseStatus;
+  usedBy: string | null;
+  createdAt: string;
+}
+
+export interface AdminUserItem {
+  username: string;
+  role: string;
+  status: AdminUserStatus;
+  online: boolean;
+  virtualIp: string;
+  expiresAt: string;
+  daysRemaining: number;
+  remainingBytes: number;
+  unlimited: boolean;
+  unbindQuota: number;
+  boundDeviceCount: number;
+  maxDeviceCount: number;
+}
+
+export interface AdminSystemInfo {
+  gatewayHost: string;
+  protocol: string;
+  uptimeText: string;
+  cpuUsagePct: number;
+  memoryUsedMb: number;
+  memoryTotalMb: number;
+  onlineTunnels: number;
+  peakTunnels: number;
+  totalUpKbps: number;
+  totalDownKbps: number;
+  todayUpBytes: number;
+  todayDownBytes: number;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  time: string;
+  operator: string;
+  action: string;
+  target: string;
+  detail: string;
+}
+
+export interface AdminSnapshot {
+  operator: string;
+  operatorRole: string;
+  licenses: AdminLicenseItem[];
+  users: AdminUserItem[];
+  system: AdminSystemInfo;
+  auditLogs: AdminAuditEntry[];
+}
+
+export interface GenerateLicensesRequest {
+  count: number;
+  durationDays: number;
+  quotaGb: number;
+  speedLimitEnabled: boolean;
+  speedLimitMbps: number | null;
+}
+
+export interface EditUserRequest {
+  username: string;
+  newPassword?: string | null;
+  daysRemaining?: number | null;
+  role: UserRole;
 }

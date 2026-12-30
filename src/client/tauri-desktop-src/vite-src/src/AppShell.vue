@@ -7,28 +7,40 @@ import {
   connectVpn,
   disconnectVpn,
   exportLogs,
+  getAvatar,
   getSnapshot,
   installUpdate,
   login,
   logout,
+  openAdminWindow,
+  openSplitRulesWindow,
+  performCloseAction,
+  pickAvatar,
   register,
   removeServerHistory,
+  subscribeCloseRequested,
+  subscribeLoginStage,
+  subscribeServerUpdateNotice,
   subscribeState,
   subscribeUpdaterProgress,
   unbindDevice,
   updateSettings,
 } from './api';
-import AppFooter from './components/AppFooter.vue';
+import ChangePasswordModal from './components/ChangePasswordModal.vue';
+import CloseConfirmModal from './components/CloseConfirmModal.vue';
 import DocModal from './components/DocModal.vue';
 import LicenseHistoryModal from './components/LicenseHistoryModal.vue';
 import LoginBackdrop from './components/LoginBackdrop.vue';
 import LogoutModal from './components/LogoutModal.vue';
 import SidebarPanel from './components/SidebarPanel.vue';
+import UnbindDeviceModal from './components/UnbindDeviceModal.vue';
 import UpdateModal from './components/UpdateModal.vue';
 import WindowControls from './components/WindowControls.vue';
 import type {
   AppSettings,
   AppSnapshot,
+  ChangePasswordRequest,
+  CloseAction,
   LoginRequest,
   NavTab,
   RegisterRequest,
@@ -47,7 +59,10 @@ const snap = ref<AppSnapshot | null>(null);
 const authView = ref<'login' | 'register'>('login');
 const activeTab = ref<NavTab>('connection');
 const logoutOpen = ref(false);
+const closeModalOpen = ref(false);
+const unbindModalOpen = ref(false);
 const licenseHistoryOpen = ref(false);
+const changePwdOpen = ref(false);
 const vpnBusy = ref(false);
 const docModal = ref<'tos' | 'privacy' | null>(null);
 const checkingUpdate = ref(false);
@@ -62,14 +77,29 @@ const registerViewRef = ref<InstanceType<typeof RegisterView> | null>(null);
 
 let unlisten: (() => void) | undefined;
 let unlistenUpdater: (() => void) | undefined;
+let unlistenClose: (() => void) | undefined;
+let unlistenLoginStage: (() => void) | undefined;
+let unlistenServerUpdate: (() => void) | undefined;
 
 onMounted(async () => {
   snap.value = await getSnapshot();
+  avatarUrl.value = await getAvatar();
   unlisten = await subscribeState((next) => {
     snap.value = next;
   });
   unlistenUpdater = await subscribeUpdaterProgress((ev) => {
     updateProgress.value = ev;
+  });
+  unlistenClose = await subscribeCloseRequested(() => {
+    closeModalOpen.value = true;
+  });
+  unlistenLoginStage = await subscribeLoginStage((stage) => {
+    loginViewRef.value?.setLoadingStage(stage);
+  });
+  unlistenServerUpdate = await subscribeServerUpdateNotice((notice) => {
+    if (notice.message) {
+      message.warning(notice.message, { duration: 6000 });
+    }
   });
   void handleCheckUpdate(true);
 });
@@ -77,11 +107,34 @@ onMounted(async () => {
 onUnmounted(() => {
   unlisten?.();
   unlistenUpdater?.();
+  unlistenClose?.();
+  unlistenLoginStage?.();
+  unlistenServerUpdate?.();
 });
 
 const footerText = computed(() =>
-  snap.value ? `${snap.value.about.version}-${snap.value.about.buildHash}` : '',
+  snap.value ? `${snap.value.about.version}-${snap.value.about.buildHashShort}` : '',
 );
+
+const enabledSplitRuleCount = computed(() =>
+  snap.value ? snap.value.settings.splitRules.filter((r) => r.enabled).length : 0,
+);
+
+async function handleOpenSplitRules() {
+  try {
+    await openSplitRulesWindow();
+  } catch (err) {
+    message.error(typeof err === 'string' ? err : '打开规则代理窗口失败');
+  }
+}
+
+async function handleOpenAdmin() {
+  try {
+    await openAdminWindow();
+  } catch (err) {
+    message.error(typeof err === 'string' ? err : '打开管理面板失败');
+  }
+}
 
 async function handleLogin(req: LoginRequest) {
   try {
@@ -103,7 +156,7 @@ async function handleRegister(req: RegisterRequest) {
     window.setTimeout(async () => {
       authView.value = 'login';
       await nextTick();
-      loginViewRef.value?.setNotice('注册成功，请使用账号登录（Mock 初始密码 123456）', 'success');
+      loginViewRef.value?.setNotice('注册成功，请使用账号登录', 'success');
     }, 550);
   } catch (err) {
     const msg = typeof err === 'string' ? err : '注册失败，请稍后重试';
@@ -173,22 +226,55 @@ async function handleExportLogs() {
   }
 }
 
+async function handleConfirmClose(action: CloseAction, remember: boolean) {
+  closeModalOpen.value = false;
+  try {
+    await performCloseAction(action, remember);
+    if (remember && snap.value) {
+      snap.value = {
+        ...snap.value,
+        settings: {
+          ...snap.value.settings,
+          closeAction: action,
+          rememberCloseAction: true,
+        },
+      };
+    }
+    if (action === 'tray') {
+      message.info('已隐藏至系统托盘');
+    }
+  } catch (err) {
+    message.error(typeof err === 'string' ? err : '执行关闭操作失败');
+  }
+}
+
+async function handlePickAvatar() {
+  try {
+    const nextUrl = await pickAvatar();
+    if (nextUrl) {
+      avatarUrl.value = nextUrl;
+      message.success('头像已更新');
+    }
+  } catch (err) {
+    message.error(typeof err === 'string' ? err : '修改头像失败');
+  }
+}
+
 async function handleUnbindDevice() {
   try {
     snap.value = await unbindDevice();
+    unbindModalOpen.value = false;
     message.warning('已解除绑定，请重启软件');
   } catch (err) {
+    unbindModalOpen.value = false;
     message.error(String(err));
   }
 }
 
-async function handleChangePassword(newPwd: string) {
+async function handleChangePassword(req: ChangePasswordRequest) {
   try {
-    await changePassword({
-      currentPassword: '',
-      newPassword: newPwd,
-      confirmPassword: newPwd,
-    });
+    await changePassword(req);
+    changePwdOpen.value = false;
     message.success('密码已更改');
   } catch (err) {
     message.error(typeof err === 'string' ? err : '密码更改失败');
@@ -244,8 +330,6 @@ function handleCopy(text: string, label: string) {
 
 <template>
   <div class="sn-window">
-    <WindowControls />
-
     <template v-if="snap">
       <LoginBackdrop v-if="!snap.authenticated" />
 
@@ -253,6 +337,7 @@ function handleCopy(text: string, label: string) {
         v-if="!snap.authenticated && authView === 'login'"
         ref="loginViewRef"
         :login-prefs="snap.loginPrefs"
+        :version-text="footerText"
         @login-success="handleLogin"
         @open-register="authView = 'register'"
         @open-doc="(doc) => { docModal = doc; }"
@@ -263,6 +348,7 @@ function handleCopy(text: string, label: string) {
         v-else-if="!snap.authenticated && authView === 'register'"
         ref="registerViewRef"
         :login-prefs="snap.loginPrefs"
+        :version-text="footerText"
         @register-submit="handleRegister"
         @back-to-login="authView = 'login'"
         @open-doc="(doc) => { docModal = doc; }"
@@ -270,60 +356,80 @@ function handleCopy(text: string, label: string) {
       />
 
       <div v-else class="main-body">
-        <div class="content-drag-bar" data-tauri-drag-region />
-
         <SidebarPanel
           :username="snap.profile.username"
+          :role="snap.profile.role"
           :avatar-url="avatarUrl"
           :status="snap.connection.status"
-          :uptime-sec="snap.connection.uptimeSec"
           :active-tab="activeTab"
-          :logout-modal-open="logoutOpen"
+          :version-text="footerText"
           @select-tab="(tab) => { logoutOpen = false; activeTab = tab; }"
+          @open-admin="handleOpenAdmin"
           @request-logout="logoutOpen = true"
         />
 
-        <ConnectionView
-          v-if="activeTab === 'connection'"
-          :connection="snap.connection"
-          :busy="vpnBusy"
-          @connect="handleConnectVpn"
-          @disconnect="handleDisconnectVpn"
-        />
+        <main class="main-content">
+          <div class="content-drag-bar" data-tauri-drag-region>
+            <WindowControls />
+          </div>
 
-        <ProfileView
-          v-else-if="activeTab === 'profile'"
-          :profile="snap.profile"
-          :avatar-url="avatarUrl"
-          @avatar-change="(url) => { avatarUrl = url; message.success('头像已更新'); }"
-          @change-password="handleChangePassword"
-          @open-license-history="licenseHistoryOpen = true"
-          @notify="(msg) => message.info(msg)"
-        />
+          <div class="main-view-stage">
+            <ConnectionView
+              v-if="activeTab === 'connection'"
+              :connection="snap.connection"
+              :tunnel-mode="snap.settings.tunnelMode"
+              :split-rules-count="enabledSplitRuleCount"
+              :split-default-action="snap.settings.splitDefaultAction"
+              :busy="vpnBusy"
+              @connect="handleConnectVpn"
+              @disconnect="handleDisconnectVpn"
+              @copy="handleCopy"
+              @open-split-rules="handleOpenSplitRules"
+            />
 
-        <AboutView
-          v-else-if="activeTab === 'about'"
-          :about="snap.about"
-          :settings="snap.settings"
-          :device="snap.device"
-          :checking-update="checkingUpdate"
-          @toggle-debug="handleToggleDebug"
-          @export-logs="handleExportLogs"
-          @unbind-device="handleUnbindDevice"
-          @check-update="handleCheckUpdate(false)"
-          @copy="handleCopy"
-        />
+            <ProfileView
+              v-else-if="activeTab === 'profile'"
+              :profile="snap.profile"
+              :machine-id="snap.device.machineId"
+              :avatar-url="avatarUrl"
+              @avatar-change="(url) => { avatarUrl = url; message.success('头像已更新'); }"
+              @pick-avatar="handlePickAvatar"
+              @open-change-password="changePwdOpen = true"
+              @open-license-history="licenseHistoryOpen = true"
+              @copy="handleCopy"
+            />
 
-        <SettingsView
-          v-else-if="activeTab === 'settings'"
-          :settings="snap.settings"
-          @update="handleUpdateSettings"
-        />
+            <AboutView
+              v-else-if="activeTab === 'about'"
+              :about="snap.about"
+              :settings="snap.settings"
+              :device="snap.device"
+              :checking-update="checkingUpdate"
+              @toggle-debug="handleToggleDebug"
+              @export-logs="handleExportLogs"
+              @unbind-device="unbindModalOpen = true"
+              @check-update="handleCheckUpdate(false)"
+              @copy="handleCopy"
+            />
+
+            <SettingsView
+              v-else-if="activeTab === 'settings'"
+              :settings="snap.settings"
+              @update="handleUpdateSettings"
+              @open-split-rules="handleOpenSplitRules"
+            />
+          </div>
+        </main>
       </div>
 
-      <AppFooter :version-text="footerText" :seamless="!snap.authenticated" />
-
       <LogoutModal v-model:show="logoutOpen" @confirm="handleConfirmLogout" />
+      <CloseConfirmModal v-model:show="closeModalOpen" @choose="handleConfirmClose" />
+      <UnbindDeviceModal
+        v-model:show="unbindModalOpen"
+        :unbind-quota="snap.device.unbindQuota"
+        @confirm="handleUnbindDevice"
+      />
+      <ChangePasswordModal v-model:show="changePwdOpen" @submit="handleChangePassword" />
       <LicenseHistoryModal
         v-model:show="licenseHistoryOpen"
         :records="snap.profile.licenseHistory"

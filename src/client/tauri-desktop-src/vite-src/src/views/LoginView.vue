@@ -7,6 +7,7 @@ import type { LoginPrefs, LoginRequest } from '../types';
 
 defineProps<{
   loginPrefs: LoginPrefs;
+  versionText: string;
 }>();
 
 const emit = defineEmits<{
@@ -16,7 +17,6 @@ const emit = defineEmits<{
   removeServer: [host: string];
 }>();
 
-// Status bar slot is always reserved (35px) but visually hidden until user clicks login.
 const statusVisible = ref(false);
 const statusMessage = ref('');
 const statusTone = ref<StatusTone>('info');
@@ -36,7 +36,7 @@ function clearFeedback() {
   }
 }
 
-async function handleSubmit(req: LoginRequest) {
+function handleSubmit(req: LoginRequest) {
   if (submitting.value) return;
 
   if (!req.server.trim()) {
@@ -63,17 +63,15 @@ async function handleSubmit(req: LoginRequest) {
   invalidField.value = '';
   submitting.value = true;
   showStatus('正在连接服务器...', 'loading');
-
-  try {
-    await new Promise((resolve) => window.setTimeout(resolve, 260));
-    emit('loginSuccess', req);
-  } catch (err) {
-    submitting.value = false;
-    showStatus(typeof err === 'string' ? err : '登录失败，请稍后重试', 'error');
-  }
+  emit('loginSuccess', req);
 }
 
 defineExpose({
+  setLoadingStage(msg: string) {
+    if (submitting.value) {
+      showStatus(msg, 'loading');
+    }
+  },
   setLoginError(msg: string) {
     submitting.value = false;
     showStatus(msg, 'error');
@@ -89,13 +87,13 @@ defineExpose({
   <div class="login-shell">
     <LoginHeader />
 
-    <LoginStatusBar
-      :visible="statusVisible"
-      :message="statusMessage"
-      :tone="statusTone"
-    />
+    <div class="login-center">
+      <LoginStatusBar
+        :visible="statusVisible"
+        :message="statusMessage"
+        :tone="statusTone"
+      />
 
-    <div class="login-main-area">
       <LoginForm
         :login-prefs="loginPrefs"
         :submitting="submitting"
@@ -107,5 +105,7 @@ defineExpose({
         @remove-server="(host) => emit('removeServer', host)"
       />
     </div>
+
+    <div class="login-version">{{ versionText }}</div>
   </div>
 </template>

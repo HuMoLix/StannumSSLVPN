@@ -35,7 +35,7 @@ import { closeWindow, minimizeWindow } from '../api';
           </svg>
         </button>
       </template>
-      隐藏到托盘
+      关闭
     </NTooltip>
   </div>
 </template>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { NButton, NModal } from 'naive-ui';
-import iconModalClose from '../assets/figma/c3492e807ce2343f.svg';
 import type { LicenseKeyRecord } from '../types';
 
 defineProps<{
@@ -12,6 +11,12 @@ const emit = defineEmits<{
   'update:show': [value: boolean];
   copy: [text: string, label: string];
 }>();
+
+function formatDateTime(raw: string): string {
+  const m = raw.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})/);
+  if (m) return `${m[1]} ${m[2]}:${m[3]}`;
+  return raw.replace('_', ' ');
+}
 </script>
 
 <template>
@@ -20,16 +25,19 @@ const emit = defineEmits<{
     :mask-closable="true"
     @update:show="(val) => emit('update:show', val)"
   >
-    <div class="figma-modal-card is-license-history">
-      <div class="figma-modal-header">
+    <div class="sn-modal-card is-wide">
+      <div class="sn-modal-header">
         <span>历史激活密钥</span>
         <button
           type="button"
-          class="figma-modal-close"
+          class="sn-modal-close"
           aria-label="关闭"
           @click="emit('update:show', false)"
         >
-          <img :src="iconModalClose" alt="关闭" />
+          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
+            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
+          </svg>
         </button>
       </div>
 
@@ -45,7 +53,7 @@ const emit = defineEmits<{
           </thead>
           <tbody>
             <tr v-for="item in records" :key="`${item.index}-${item.licenseKey}`">
-              <td class="license-cell-mono">{{ item.index }}</td>
+              <td class="sn-mono">{{ item.index }}</td>
               <td>
                 <button
                   type="button"
@@ -56,15 +64,15 @@ const emit = defineEmits<{
                   {{ item.licenseKey }}
                 </button>
               </td>
-              <td class="license-cell-mono">{{ item.activatedAt }}</td>
-              <td class="license-cell-mono">{{ item.duration }}</td>
+              <td class="sn-mono">{{ formatDateTime(item.activatedAt) }}</td>
+              <td class="sn-mono">{{ item.duration }}</td>
             </tr>
           </tbody>
         </table>
         <div v-else class="license-history-empty">暂无历史激活密钥记录</div>
       </div>
 
-      <div class="doc-modal-foot">
+      <div class="sn-modal-footer">
         <NButton
           class="sn-btn-action"
           size="small"

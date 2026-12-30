@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NSwitch, NTooltip } from 'naive-ui';
+import { NButton, NSwitch } from 'naive-ui';
 import type { AboutInfo, AppSettings, DeviceInfo } from '../types';
 
 defineProps<{
@@ -19,82 +19,117 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="about-panel">
-    <div class="kv-row" style="height: 32px;">
-      <span class="kv-key">版本号</span>
-      <span class="kv-val">{{ about.version }}</span>
-      <NButton
-        class="sn-btn-inline"
-        size="tiny"
-        :loading="checkingUpdate"
-        :disabled="checkingUpdate"
-        style="margin-left: auto;"
-        @click="emit('checkUpdate')"
-      >
-        检查更新
-      </NButton>
-    </div>
-    <div class="kv-row">
-      <span class="kv-key">构建编号</span>
-      <NTooltip trigger="hover" :delay="300">
-        <template #trigger>
-          <span
-            class="kv-val"
-            style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;"
-            @click="emit('copy', about.buildHash, '构建编号')"
-          >
-            {{ about.buildHash }}
-          </span>
-        </template>
-        点击复制完整构建编号
-      </NTooltip>
+  <div class="sn-pane-body">
+    <div class="sn-pane-header">
+      <h1 class="sn-pane-title">关于</h1>
     </div>
 
-    <div class="figma-divider" style="margin-top: 15px;" />
-
-    <div class="about-section">
-      <div class="about-section-top">
-        <div style="width: 348px;">
-          <div class="about-title">诊断日志</div>
-          <div class="about-desc">
-            调试模式（开启后收集更详细的日志，可能会影响上网体验）
+    <div class="about-group">
+      <div class="sn-group-label">版本信息</div>
+      <div class="sn-card">
+        <div class="sn-list-row about-row">
+          <span class="kv-label">当前版本</span>
+          <div class="kv-right">
+            <span class="kv-val sn-mono sn-selectable">{{ about.version }}</span>
+            <NButton
+              size="tiny"
+              style="margin-left: 6px;"
+              :loading="checkingUpdate"
+              :disabled="checkingUpdate"
+              @click="emit('checkUpdate')"
+            >
+              检查更新
+            </NButton>
           </div>
         </div>
-        <NSwitch
-          size="small"
-          :value="settings.debugMode"
-          aria-label="调试模式"
-          @update:value="emit('toggleDebug')"
-        />
+
+        <div class="sn-list-row about-row">
+          <span class="kv-label">构建编号</span>
+          <div class="kv-right">
+            <span class="kv-val sn-mono sn-selectable about-hash-full">{{ about.buildHash }}</span>
+            <button
+              type="button"
+              class="sn-icon-btn"
+              aria-label="复制构建编号"
+              title="复制构建编号"
+              @click="emit('copy', about.buildHash, '构建编号')"
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.6" />
+                <path d="M10.5 5.5V4.3A1.3 1.3 0 0 0 9.2 3H4.3A1.3 1.3 0 0 0 3 4.3v4.9a1.3 1.3 0 0 0 1.3 1.3h1.2" />
+              </svg>
+            </button>
+          </div>
+        </div>
       </div>
-
-      <NButton
-        class="sn-btn-action"
-        size="small"
-        type="primary"
-        style="margin-top: 12px;"
-        @click="emit('exportLogs')"
-      >
-        立即导出
-      </NButton>
     </div>
 
-    <div class="about-section">
-      <div class="about-section-top">
-        <div style="width: 284px;">
-          <div class="about-title">机器绑定</div>
-          <div class="about-desc">
-            机器码绑定（一机一码，机器码每月仅限解除 1 次，解除后需要重启软件）
+    <div class="about-group">
+      <div class="sn-group-label">诊断与设备</div>
+      <div class="sn-card">
+        <div class="sn-list-row about-action-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-slate" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 7.5h6M7 10.5h6M7 13.5h4" />
+                <rect x="4" y="3.5" width="12" height="13" rx="2" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">调试模式</span>
+              <span class="setting-desc">收集详细运行日志，可能略微影响网络体验</span>
+            </div>
           </div>
+          <NSwitch
+            size="small"
+            :value="settings.debugMode"
+            aria-label="调试模式"
+            @update:value="emit('toggleDebug')"
+          />
         </div>
-        <NButton
-          class="sn-btn-action"
-          size="small"
-          :disabled="!device.bound || device.unbindRemaining === 0"
-          @click="emit('unbindDevice')"
-        >
-          解除绑定
-        </NButton>
+
+        <div class="sn-list-row about-action-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-blue" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 3.5v9M6.5 9l3.5 3.5L13.5 9" />
+                <path d="M4 15.5h12" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">诊断日志</span>
+              <span class="setting-desc">导出本地诊断日志用于排查连接问题</span>
+            </div>
+          </div>
+          <NButton size="tiny" type="primary" @click="emit('exportLogs')">
+            立即导出
+          </NButton>
+        </div>
+
+        <div class="sn-list-row about-action-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-red" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="4.5" width="13" height="9" rx="1.6" />
+                <path d="M7.5 16.5h5M10 13.5v3" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">机器绑定</span>
+              <span class="setting-desc">
+                每月限解除 {{ device.unbindQuota }} 次（剩余 {{ device.unbindRemaining }} 次），解除后需重启
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="sn-btn-danger-soft is-compact"
+            :disabled="!device.bound || device.unbindRemaining === 0"
+            @click="emit('unbindDevice')"
+          >
+            解除绑定
+          </button>
+        </div>
       </div>
     </div>
   </div>

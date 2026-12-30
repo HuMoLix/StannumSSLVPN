@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { NButton, NModal, NProgress } from 'naive-ui';
-import iconModalClose from '../assets/figma/c3492e807ce2343f.svg';
 import type { UpdateCheckResult, UpdateProgressEvent } from '../types';
 
 const props = defineProps<{
@@ -65,25 +64,28 @@ function handleClose() {
     :close-on-esc="!installing"
     @update:show="(val) => { if (!installing) emit('update:show', val); }"
   >
-    <div class="figma-modal-card">
-      <div class="figma-modal-header">
+    <div class="sn-modal-card">
+      <div class="sn-modal-header">
         <span>发现新版本</span>
         <button
           v-if="!installing"
           type="button"
-          class="figma-modal-close"
+          class="sn-modal-close"
           aria-label="关闭"
           @click="handleClose"
         >
-          <img :src="iconModalClose" alt="关闭" />
+          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
+            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
+          </svg>
         </button>
       </div>
 
-      <div class="update-modal-body">
+      <div class="sn-modal-body">
         <div v-if="updateInfo" class="update-version-row">
           <span class="update-version-label">版本变更</span>
           <span class="update-version-val">
-            {{ updateInfo.currentVersion }} -&gt; {{ updateInfo.latestVersion }}
+            {{ updateInfo.currentVersion }} → {{ updateInfo.latestVersion }}
           </span>
         </div>
 
@@ -102,20 +104,20 @@ function handleClose() {
             :percentage="percentValue"
             :processing="isIndeterminate || progress?.stage === 'installing'"
             :show-indicator="false"
-            :height="7"
-            :border-radius="5"
-            color="#0B57D0"
-            rail-color="rgba(215, 216, 218, 0.65)"
+            :height="6"
+            :border-radius="4"
+            color="var(--sn-brand)"
+            rail-color="var(--sn-bg-subtle)"
           />
           <div class="update-progress-text">{{ stageText }}</div>
         </div>
 
-        <div v-if="errorMsg" class="update-error-text">
+        <div v-if="errorMsg" class="sn-form-error" role="alert">
           {{ errorMsg }}
         </div>
       </div>
 
-      <div class="update-modal-actions">
+      <div class="sn-modal-footer">
         <NButton
           class="sn-btn-action"
           size="small"

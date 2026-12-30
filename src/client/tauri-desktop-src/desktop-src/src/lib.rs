@@ -1,5 +1,8 @@
 mod autostart;
+mod avatar;
 mod commands;
+mod credentials;
+mod tunnel_runtime;
 mod updater;
 
 use std::sync::atomic::Ordering;
@@ -8,6 +11,7 @@ use std::time::Duration;
 
 use stannum_core::models::CloseAction;
 use stannum_core::state::AppState;
+use tunnel_runtime::TunnelRuntime;
 use updater::UpdaterState;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -37,15 +41,40 @@ fn setup_window(app: &AppHandle) {
         if let WindowEvent::CloseRequested { api, .. } = event {
             let state = app_handle.state::<AppState>();
             let quitting = state.quitting.load(Ordering::SeqCst);
-            let hide_to_tray = state
+            if quitting {
+                return;
+            }
+
+            let (remember, action) = state
                 .inner
                 .lock()
-                .map(|s| s.settings.close_action == CloseAction::Tray)
-                .unwrap_or(true);
+                .map(|s| (s.settings.remember_close_action, s.settings.close_action))
+                .unwrap_or((false, CloseAction::Tray));
 
-            if !quitting && hide_to_tray {
+            if remember {
+                match action {
+                    CloseAction::Tray => {
+                        api.prevent_close();
+                        hide_main_window(&app_handle);
+                    }
+                    CloseAction::Exit => {
+                        let rt = app_handle.state::<TunnelRuntime>().inner().clone();
+                        let app_for_stop = app_handle.clone();
+                        tauri::async_runtime::block_on(async move {
+                            rt.disconnect_now(&app_for_stop).await;
+                        });
+                        state.quitting.store(true, Ordering::SeqCst);
+                        if let Some(rules_win) = app_handle.get_webview_window("split-rules") {
+                            let _ = rules_win.close();
+                        }
+                        if let Some(admin_win) = app_handle.get_webview_window("admin") {
+                            let _ = admin_win.close();
+                        }
+                    }
+                }
+            } else {
                 api.prevent_close();
-                hide_main_window(&app_handle);
+                let _ = app_handle.emit("window://close-requested", ());
             }
         }
     });
@@ -69,16 +98,34 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => show_main_window(app),
             "disconnect" => {
-                if let Ok(mut core) = app.state::<AppState>().inner.lock() {
+                let is_remote = app
+                    .state::<AppState>()
+                    .inner
+                    .lock()
+                    .map(|c| c.is_remote_session)
+                    .unwrap_or(false);
+                if is_remote {
+                    let app_clone = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let rt = app_clone.state::<TunnelRuntime>();
+                        rt.disconnect_now(&app_clone).await;
+                    });
+                } else if let Ok(mut core) = app.state::<AppState>().inner.lock() {
                     let snap = core.disconnect();
                     let _ = app.emit("state://updated", snap);
                 }
             }
             "quit" => {
-                app.state::<AppState>()
-                    .quitting
-                    .store(true, Ordering::SeqCst);
-                app.exit(0);
+                let app_clone = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let rt = app_clone.state::<TunnelRuntime>();
+                    rt.disconnect_now(&app_clone).await;
+                    app_clone
+                        .state::<AppState>()
+                        .quitting
+                        .store(true, Ordering::SeqCst);
+                    app_clone.exit(0);
+                });
             }
             _ => {}
         })
@@ -124,6 +171,7 @@ pub fn run() {
             show_main_window(app);
         }))
         .manage(AppState::default())
+        .manage(TunnelRuntime::default())
         .manage(UpdaterState::default())
         .setup(|app| {
             #[cfg(desktop)]
@@ -133,7 +181,10 @@ pub fn run() {
                 (app.path().app_config_dir(), app.path().app_log_dir())
             {
                 if let Ok(mut core) = app.state::<AppState>().inner.lock() {
-                    core.configure_dirs(cfg_dir, log_dir);
+                    core.configure_dirs(cfg_dir.clone(), log_dir);
+                    if credentials::load_into_prefs(&cfg_dir, &mut core.login_prefs) {
+                        core.push_log("INFO", "loaded persisted credentials from disk");
+                    }
                     core.settings.auto_start = autostart::is_enabled();
                     if std::env::args().any(|a| a == "--autostart") {
                         core.push_log("INFO", "launched via Windows autostart (--autostart)");
@@ -161,6 +212,19 @@ pub fn run() {
             commands::export_logs,
             commands::check_update,
             commands::install_update,
+            commands::get_avatar,
+            commands::pick_avatar,
+            commands::pick_executable,
+            commands::open_split_rules_window,
+            commands::open_admin_window,
+            commands::get_admin_snapshot,
+            commands::admin_generate_licenses,
+            commands::admin_revoke_license,
+            commands::admin_delete_license,
+            commands::admin_edit_user,
+            commands::admin_toggle_user_status,
+            commands::admin_kick_user,
+            commands::perform_close_action,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Stannum SSLVPN");

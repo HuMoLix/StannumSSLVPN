@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default window permissions for Stannum SSLVPN",
-  "windows": ["main"],
+  "windows": ["main", "split-rules", "admin"],
   "permissions": [
     "core:default",
     "core:window:allow-minimize",

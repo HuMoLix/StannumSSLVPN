@@ -23,7 +23,7 @@ const emit = defineEmits<{
       我已阅读并同意
     </NCheckbox>
     <button type="button" class="sn-link-btn" @click="emit('openDoc', 'tos')">用户协议</button>
-    <span class="agreement-conj">和</span>
+    <span class="agreement-conj">与</span>
     <button type="button" class="sn-link-btn" @click="emit('openDoc', 'privacy')">隐私政策</button>
   </div>
 </template>

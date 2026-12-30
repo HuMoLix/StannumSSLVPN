@@ -19,20 +19,90 @@ const emit = defineEmits<{
   removeServer: [host: string];
 }>();
 
+const initialSaved = Boolean(props.loginPrefs.rememberPassword && props.loginPrefs.savedPassword);
 const server = ref(props.loginPrefs.savedServer);
-const account = ref('');
-const password = ref('');
+const account = ref(props.loginPrefs.rememberPassword ? props.loginPrefs.savedAccount : '');
+const password = ref(initialSaved ? props.loginPrefs.savedPassword : '');
 const rememberPassword = ref(props.loginPrefs.rememberPassword);
 const autoLogin = ref(props.loginPrefs.autoLogin);
 const agreedTerms = ref(props.loginPrefs.agreedTerms);
+const isSavedPassword = ref(initialSaved);
+const savedAccountSnapshot = ref(initialSaved ? props.loginPrefs.savedAccount : '');
+const savedPasswordSnapshot = ref(initialSaved ? props.loginPrefs.savedPassword : '');
+
+function clearSavedPasswordField() {
+  password.value = '';
+  isSavedPassword.value = false;
+  savedAccountSnapshot.value = '';
+  savedPasswordSnapshot.value = '';
+  emit('clearFeedback');
+}
 
 watch(
-  () => [props.loginPrefs.savedServer, props.loginPrefs.agreedTerms] as const,
-  ([nextServer, nextAgreed]) => {
+  () => [
+    props.loginPrefs.savedServer,
+    props.loginPrefs.savedAccount,
+    props.loginPrefs.savedPassword,
+    props.loginPrefs.rememberPassword,
+    props.loginPrefs.autoLogin,
+    props.loginPrefs.agreedTerms,
+  ] as const,
+  ([nextServer, nextAccount, nextPassword, nextRemember, nextAutoLogin, nextAgreed]) => {
     if (nextServer && !server.value) server.value = nextServer;
+    rememberPassword.value = nextRemember;
+    autoLogin.value = nextAutoLogin;
+    if (nextRemember) {
+      if (!account.value && nextAccount) account.value = nextAccount;
+      if (!password.value && nextPassword) {
+        password.value = nextPassword;
+        isSavedPassword.value = true;
+        savedAccountSnapshot.value = nextAccount;
+        savedPasswordSnapshot.value = nextPassword;
+      }
+    } else {
+      account.value = '';
+      password.value = '';
+      isSavedPassword.value = false;
+      savedAccountSnapshot.value = '';
+      savedPasswordSnapshot.value = '';
+    }
     if (nextAgreed) agreedTerms.value = true;
   },
 );
+
+function handleAccountUpdate(val: string) {
+  account.value = val;
+  if (isSavedPassword.value && val !== savedAccountSnapshot.value) {
+    clearSavedPasswordField();
+    return;
+  }
+  emit('clearFeedback');
+}
+
+function handlePasswordKeydown(event: KeyboardEvent) {
+  if (!isSavedPassword.value) return;
+  if (event.key === 'Backspace' || event.key === 'Delete') {
+    event.preventDefault();
+    clearSavedPasswordField();
+  }
+}
+
+function handlePasswordUpdate(val: string) {
+  if (isSavedPassword.value) {
+    if (val !== savedPasswordSnapshot.value) {
+      clearSavedPasswordField();
+    }
+    return;
+  }
+  password.value = val;
+  emit('clearFeedback');
+}
+
+function blockSavedClipboard(event: ClipboardEvent) {
+  if (isSavedPassword.value) {
+    event.preventDefault();
+  }
+}
 
 function handleRememberChange(checked: boolean) {
   rememberPassword.value = checked;
@@ -65,7 +135,7 @@ function handleSubmit() {
 
 <template>
   <form class="login-form-wrap" novalidate @submit.prevent="handleSubmit">
-    <div class="login-field-stack">
+    <div class="login-form-card">
       <ServerHistoryInput
         v-model:value="server"
         :history="loginPrefs.serverHistory"
@@ -77,7 +147,7 @@ function handleSubmit() {
       />
 
       <NInput
-        v-model:value="account"
+        :value="account"
         type="text"
         :input-props="{
           autocomplete: 'off',
@@ -88,21 +158,42 @@ function handleSubmit() {
         :status="invalidField === 'account' ? 'error' : undefined"
         placeholder="请输入账号"
         clearable
-        @update:value="emit('clearFeedback')"
-      />
+        @update:value="handleAccountUpdate"
+      >
+        <template #prefix>
+          <span class="login-input-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="6.8" r="3.2" />
+              <path d="M4 16.5c.8-3.1 3.1-4.8 6-4.8s5.2 1.7 6 4.8" />
+            </svg>
+          </span>
+        </template>
+      </NInput>
 
       <NInput
-        v-model:value="password"
+        :value="password"
         type="password"
-        show-password-on="click"
+        :show-password-on="isSavedPassword ? undefined : 'click'"
         :input-props="{
           autocomplete: 'current-password',
           name: 'password',
         }"
         :status="invalidField === 'password' ? 'error' : undefined"
         placeholder="请输入密码"
-        @update:value="emit('clearFeedback')"
-      />
+        @update:value="handlePasswordUpdate"
+        @keydown="handlePasswordKeydown"
+        @copy="blockSavedClipboard"
+        @cut="blockSavedClipboard"
+      >
+        <template #prefix>
+          <span class="login-input-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="9" width="12" height="8" rx="2" />
+              <path d="M6.8 9V6.5a3.2 3.2 0 0 1 6.4 0V9" />
+            </svg>
+          </span>
+        </template>
+      </NInput>
     </div>
 
     <div class="login-options-row">
@@ -123,12 +214,12 @@ function handleSubmit() {
         </NCheckbox>
       </div>
       <button type="button" class="sn-link-btn" @click="emit('register')">
-        没有账号？
+        注册账号
       </button>
     </div>
 
     <NButton
-      class="login-submit-btn sn-btn-cta"
+      class="login-submit-btn"
       type="primary"
       attr-type="submit"
       :loading="submitting"

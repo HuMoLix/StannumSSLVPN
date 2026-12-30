@@ -1,77 +1,63 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import avatarLarge from '../assets/figma/47f7d2d6c57bae73.png';
-import iconAboutActive from '../assets/figma/191edab329669007.svg';
-import iconAboutInactive from '../assets/figma/db98642d2a7e124f.svg';
-import iconConnActive from '../assets/figma/4781c41d9caf74ce.svg';
-import iconConnInactive from '../assets/figma/36ef0d9ef698e7b7.svg';
-import iconLogoutActive from '../assets/figma/e86439a3e401fabe.svg';
-import iconLogoutInactive from '../assets/figma/c044dd96f9fd51e1.svg';
-import iconProfileActive from '../assets/figma/94c232f16794633e.svg';
-import iconProfileInactive from '../assets/figma/04f9e122c38d6e78.svg';
-import iconSettingsActive from '../assets/figma/61619b9c160cad25.svg';
-import iconSettingsInactive from '../assets/figma/bd5a789fa1fa60f3.svg';
 import type { ConnectionStatus, NavTab } from '../types';
 
 const props = defineProps<{
   username: string;
+  role: string;
   avatarUrl: string | null;
   status: ConnectionStatus;
-  uptimeSec: number;
   activeTab: NavTab;
-  logoutModalOpen: boolean;
+  versionText: string;
 }>();
 
 const emit = defineEmits<{
   selectTab: [tab: NavTab];
+  openAdmin: [];
   requestLogout: [];
 }>();
 
-const online = computed(() => props.status === 'online');
+const isAdmin = computed(
+  () => props.role === '管理员' || props.role === '超级管理员',
+);
 
-const formattedDuration = computed(() => {
-  if (!online.value) return '00:00:00';
-  const h = String(Math.floor(props.uptimeSec / 3600)).padStart(2, '0');
-  const m = String(Math.floor((props.uptimeSec % 3600) / 60)).padStart(2, '0');
-  const s = String(props.uptimeSec % 60).padStart(2, '0');
-  return `${h}:${m}:${s}`;
+const statusClass = computed(() => {
+  if (props.status === 'online') return 'is-online';
+  if (props.status === 'connecting') return 'is-connecting';
+  if (props.status === 'disconnecting') return 'is-disconnecting';
+  return '';
 });
 
-const items: Array<{
-  id: NavTab;
-  label: string;
-  activeIcon: string;
-  inactiveIcon: string;
-}> = [
-  { id: 'connection', label: '连接信息', activeIcon: iconConnActive, inactiveIcon: iconConnInactive },
-  { id: 'profile', label: '个人信息', activeIcon: iconProfileActive, inactiveIcon: iconProfileInactive },
-  { id: 'about', label: '关于', activeIcon: iconAboutActive, inactiveIcon: iconAboutInactive },
-  { id: 'settings', label: '设置', activeIcon: iconSettingsActive, inactiveIcon: iconSettingsInactive },
+const statusLabel = computed(() => {
+  if (props.status === 'online') return '已连接';
+  if (props.status === 'connecting') return '重连中';
+  if (props.status === 'disconnecting') return '断开中';
+  return '未连接';
+});
+
+const items: Array<{ id: NavTab; label: string }> = [
+  { id: 'connection', label: '连接信息' },
+  { id: 'profile', label: '个人信息' },
+  { id: 'settings', label: '设置' },
+  { id: 'about', label: '关于' },
 ];
 </script>
 
 <template>
   <aside class="sidebar">
-    <div class="sidebar-brand-area" data-tauri-drag-region>
-      <span class="sidebar-brand" data-tauri-drag-region>SnSSLVPN</span>
-    </div>
+    <div class="sidebar-drag-top" data-tauri-drag-region />
 
-    <div class="sidebar-avatar">
-      <img :src="avatarUrl ?? avatarLarge" alt="头像" />
-    </div>
-
-    <div class="sidebar-username">{{ username }}</div>
-
-    <div class="sidebar-status">
-      <div class="sidebar-status-row">
-        <span class="sidebar-status-label">在线状态</span>
-        <span :class="online ? 'sidebar-status-online' : 'sidebar-status-offline'">
-          {{ online ? '在线' : '离线' }}
-        </span>
+    <div class="sidebar-identity">
+      <div class="sidebar-avatar">
+        <img :src="avatarUrl ?? avatarLarge" alt="用户头像" />
       </div>
-      <div class="sidebar-status-row">
-        <span class="sidebar-status-label">在线时长</span>
-        <span>{{ formattedDuration }}</span>
+      <div class="sidebar-user-meta">
+        <span class="sidebar-username">{{ username }}</span>
+        <span class="sidebar-status-line" :class="statusClass">
+          <span class="status-dot-sm" aria-hidden="true" />
+          {{ statusLabel }}
+        </span>
       </div>
     </div>
 
@@ -81,30 +67,121 @@ const items: Array<{
         :key="item.id"
         type="button"
         class="nav-btn"
-        :class="{ 'is-active': !logoutModalOpen && activeTab === item.id }"
+        :class="{ 'is-active': activeTab === item.id }"
+        :aria-current="activeTab === item.id ? 'page' : undefined"
         @click="emit('selectTab', item.id)"
       >
-        <img
-          class="nav-icon"
-          :src="!logoutModalOpen && activeTab === item.id ? item.activeIcon : item.inactiveIcon"
-          alt=""
-        />
-        <span class="nav-label">{{ item.label }}</span>
-      </button>
+        <svg
+          v-if="item.id === 'connection'"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10 2.5L4 5v4.8c0 3.7 2.5 6.4 6 7.7 3.5-1.3 6-4 6-7.7V5l-6-2.5Z" />
+          <path d="M7.5 10.2l1.8 1.8 3.4-3.6" />
+        </svg>
 
-      <button
-        type="button"
-        class="nav-btn"
-        :class="{ 'is-active': logoutModalOpen }"
-        @click="emit('requestLogout')"
-      >
-        <img
-          class="nav-icon is-rotated"
-          :src="logoutModalOpen ? iconLogoutActive : iconLogoutInactive"
-          alt=""
-        />
-        <span class="nav-label">退出登录</span>
+        <svg
+          v-else-if="item.id === 'profile'"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="6.8" r="3.2" />
+          <path d="M4.2 16.5c.9-3 3.1-4.6 5.8-4.6s4.9 1.6 5.8 4.6" />
+        </svg>
+
+        <svg
+          v-else-if="item.id === 'settings'"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="3.5" y1="6.5" x2="16.5" y2="6.5" />
+          <line x1="3.5" y1="13.5" x2="16.5" y2="13.5" />
+          <circle class="slider-knob" cx="7.5" cy="6.5" r="2" fill="var(--sn-bg-sidebar)" />
+          <circle class="slider-knob" cx="12.5" cy="13.5" r="2" fill="var(--sn-bg-sidebar)" />
+        </svg>
+
+        <svg
+          v-else
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="10" r="7.2" />
+          <line x1="10" y1="9.2" x2="10" y2="13.5" />
+          <circle cx="10" cy="6.7" r="0.6" fill="currentColor" stroke="none" />
+        </svg>
+
+        <span>{{ item.label }}</span>
       </button>
     </nav>
+
+    <div class="sidebar-footer">
+      <button
+        v-if="isAdmin"
+        type="button"
+        class="sn-admin-btn"
+        @click="emit('openAdmin')"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="6" height="6" rx="1.5" />
+          <rect x="11" y="3" width="6" height="6" rx="1.5" />
+          <rect x="3" y="11" width="6" height="6" rx="1.5" />
+          <rect x="11" y="11" width="6" height="6" rx="1.5" />
+        </svg>
+        <span>管理面板</span>
+      </button>
+      <button
+        type="button"
+        class="sn-logout-btn"
+        @click="emit('requestLogout')"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M8 3.5H5a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 5 16.5h3" />
+          <path d="M13 13.5l3.5-3.5L13 6.5" />
+          <line x1="16.2" y1="10" x2="7.5" y2="10" />
+        </svg>
+        <span>退出登录</span>
+      </button>
+      <div class="sidebar-version">{{ versionText }}</div>
+    </div>
   </aside>
 </template>

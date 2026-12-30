@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { NSwitch } from 'naive-ui';
-import iconCertBar from '../assets/figma/074db62a4cccfe7c.svg';
-import iconCertDoc from '../assets/figma/9888b0df6333e7b1.svg';
-import iconCertHalf from '../assets/figma/b77e6737153b6803.svg';
-import iconNetOpt from '../assets/figma/08585c7cf693e4f8.svg';
-import type { AppSettings } from '../types';
+import SegmentedControl, { type SegmentedOption } from '../components/SegmentedControl.vue';
+import { useThemeMode, type ThemeMode } from '../composables/useThemeMode';
+import type { AppSettings, TunnelMode } from '../types';
 
 const props = defineProps<{
   settings: AppSettings;
@@ -12,137 +11,243 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   update: [next: AppSettings];
+  openSplitRules: [];
 }>();
+
+const { themeMode, setThemeMode } = useThemeMode();
+
+type CloseBehavior = 'tray' | 'exit' | 'ask';
+
+const closeBehavior = computed<CloseBehavior>(() => {
+  if (!props.settings.rememberCloseAction) return 'ask';
+  return props.settings.closeAction;
+});
+
+function setCloseBehavior(val: string) {
+  if (val === 'ask') {
+    emit('update', {
+      ...props.settings,
+      rememberCloseAction: false,
+    });
+  } else {
+    emit('update', {
+      ...props.settings,
+      closeAction: val === 'exit' ? 'exit' : 'tray',
+      rememberCloseAction: true,
+    });
+  }
+}
+
+function setTheme(val: string) {
+  const mode: ThemeMode = val === 'light' || val === 'dark' ? val : 'system';
+  setThemeMode(mode);
+}
+
+function setTunnelMode(val: string) {
+  const mode: TunnelMode = val === 'global' ? 'global' : 'rule';
+  emit('update', {
+    ...props.settings,
+    tunnelMode: mode,
+  });
+}
+
+const closeOptions: SegmentedOption[] = [
+  { value: 'tray', label: '托盘' },
+  { value: 'exit', label: '退出' },
+  { value: 'ask', label: '询问' },
+];
+
+const themeOptions: SegmentedOption[] = [
+  { value: 'system', label: '自动' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+];
+
+const tunnelOptions: SegmentedOption[] = [
+  { value: 'rule', label: '规则代理' },
+  { value: 'global', label: '全局代理' },
+];
 </script>
 
 <template>
-  <div class="settings-panel">
-    <div class="settings-item">
-      <div class="settings-item-head">
-        <svg class="settings-icon-svg" width="24" height="24" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path
-            d="M15.8 7.5A6.2 6.2 0 0 0 5.4 5.8L3.8 7.4M4.2 12.5a6.2 6.2 0 0 0 10.4 1.7l1.6-1.6"
-            stroke="#000000"
-            stroke-width="1.3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+  <div class="sn-pane-body">
+    <div class="sn-pane-header">
+      <h1 class="sn-pane-title">设置</h1>
+    </div>
+
+    <div class="settings-group">
+      <div class="sn-group-label">常规</div>
+      <div class="sn-card">
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-blue" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 3v6.5" />
+                <path d="M6 5a6.5 6.5 0 1 0 8 0" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">开机自启</span>
+              <span class="setting-desc">系统登录后自动启动客户端</span>
+            </div>
+          </div>
+          <NSwitch
+            size="small"
+            :value="props.settings.autoStart"
+            aria-label="开机自启"
+            @update:value="(val) => emit('update', { ...props.settings, autoStart: val })"
           />
-          <path
-            d="M3.8 4.2v3.2H7M16.2 15.8v-3.2H13"
-            stroke="#000000"
-            stroke-width="1.3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-        <span>自动重连</span>
-      </div>
-      <div class="settings-item-body">
-        <div class="settings-desc">
-          断线时自动重连（开启后软件会定时检测是否连接成功，若失败则自动发起重新连接请求）
         </div>
-        <NSwitch
-          size="small"
-          :value="props.settings.autoReconnect"
-          aria-label="自动重连"
-          @update:value="(val) => emit('update', { ...props.settings, autoReconnect: val })"
-        />
+
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-green" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 8.2A6.2 6.2 0 0 0 5.4 5.8L3.8 7.4" />
+                <path d="M4 11.8a6.2 6.2 0 0 0 10.6 2.4l1.6-1.6" />
+                <path d="M3.8 4.2v3.2H7M16.2 15.8v-3.2H13" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">自动重连</span>
+              <span class="setting-desc">网络波动断线后自动恢复隧道</span>
+            </div>
+          </div>
+          <NSwitch
+            size="small"
+            :value="props.settings.autoReconnect"
+            aria-label="自动重连"
+            @update:value="(val) => emit('update', { ...props.settings, autoReconnect: val })"
+          />
+        </div>
+
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-slate" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="14" height="12" rx="2.2" />
+                <line x1="3" y1="8" x2="17" y2="8" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">关闭窗口时</span>
+              <span class="setting-desc">点击右上角关闭按钮的默认行为</span>
+            </div>
+          </div>
+          <SegmentedControl
+            :model-value="closeBehavior"
+            :options="closeOptions"
+            aria-label="关闭窗口时"
+            @update:model-value="setCloseBehavior"
+          />
+        </div>
+
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-indigo" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16.2 12.1A6.5 6.5 0 0 1 7.9 3.8a6.5 6.5 0 1 0 8.3 8.3Z" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">界面外观</span>
+              <span class="setting-desc">跟随系统或手动指定浅色与深色</span>
+            </div>
+          </div>
+          <SegmentedControl
+            :model-value="themeMode"
+            :options="themeOptions"
+            aria-label="界面外观"
+            @update:model-value="setTheme"
+          />
+        </div>
       </div>
     </div>
 
-    <div class="settings-item">
-      <div class="settings-item-head">
-        <svg class="settings-icon-svg" width="24" height="24" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path
-            d="M10 2.8v6.4"
-            stroke="#000000"
-            stroke-width="1.35"
-            stroke-linecap="round"
-          />
-          <path
-            d="M6.2 4.8a6.4 6.4 0 1 0 7.6 0"
-            stroke="#000000"
-            stroke-width="1.3"
-            stroke-linecap="round"
-          />
-        </svg>
-        <span>开机自启</span>
-      </div>
-      <div class="settings-item-body">
-        <div class="settings-desc">
-          开机自动启动（开启后会在系统启动阶段自动打开软件并建立连接）
+    <div class="settings-group">
+      <div class="sn-group-label">网络与安全</div>
+      <div class="sn-card">
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-indigo" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="5" cy="10" r="2" />
+                <circle cx="15" cy="5.5" r="2" />
+                <circle cx="15" cy="14.5" r="2" />
+                <path d="M7 9.4l6-3M7 10.6l6 3" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">分流模式</span>
+              <span class="setting-desc">选择内网流量转发策略</span>
+            </div>
+          </div>
+          <div class="setting-inline-controls">
+            <Transition name="sn-fade-slide">
+              <button
+                v-if="props.settings.tunnelMode === 'rule'"
+                type="button"
+                class="sn-link-btn"
+                style="font-size: 12px;"
+                @click="emit('openSplitRules')"
+              >
+                规则
+              </button>
+            </Transition>
+            <SegmentedControl
+              :model-value="props.settings.tunnelMode"
+              :options="tunnelOptions"
+              aria-label="分流模式"
+              @update:model-value="setTunnelMode"
+            />
+          </div>
         </div>
-        <NSwitch
-          size="small"
-          :value="props.settings.autoStart"
-          aria-label="开机自启"
-          @update:value="(val) => emit('update', { ...props.settings, autoStart: val })"
-        />
+
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-amber" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 2.5L4.5 11H10l-1 6.5 6.5-8.5H10l1-6.5Z" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">MTU 封包优化</span>
+              <span class="setting-desc">自动调整隧道 MTU 减少分片</span>
+            </div>
+          </div>
+          <NSwitch
+            size="small"
+            :value="props.settings.networkOptimizeMtu"
+            aria-label="MTU 封包优化"
+            @update:value="(val) => emit('update', { ...props.settings, networkOptimizeMtu: val })"
+          />
+        </div>
+
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-blue" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 2.6L4.2 5v4.6c0 3.6 2.4 6.2 5.8 7.5 3.4-1.3 5.8-3.9 5.8-7.5V5L10 2.6Z" />
+                <path d="M7.6 10.1l1.7 1.7 3.2-3.4" />
+              </svg>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">TLS 证书验证</span>
+              <span class="setting-desc">校验网关证书有效性，建议保持开启</span>
+            </div>
+          </div>
+          <NSwitch
+            size="small"
+            :value="props.settings.tlsVerify"
+            aria-label="TLS 证书验证"
+            @update:value="(val) => emit('update', { ...props.settings, tlsVerify: val })"
+          />
+        </div>
       </div>
     </div>
 
-    <div class="settings-item">
-      <div class="settings-item-head">
-        <img :src="iconNetOpt" width="24" height="24" alt="" />
-        <span>网络优化</span>
-      </div>
-      <div class="settings-item-body">
-        <div class="settings-desc">
-          通过调整系统设置与MTU进行网络封包优化（开启后自动检测并优化网络性能）
-        </div>
-        <NSwitch
-          size="small"
-          :value="props.settings.networkOptimizeMtu"
-          aria-label="网络优化"
-          @update:value="(val) => emit('update', { ...props.settings, networkOptimizeMtu: val })"
-        />
-      </div>
-    </div>
-
-    <div class="figma-divider" style="margin: 18px 0;" />
-
-    <div class="settings-item">
-      <div class="settings-item-head">
-        <div class="settings-icon-wrap" aria-hidden="true">
-          <img
-            :src="iconCertBar"
-            alt=""
-            style="position: absolute; left: 31.25%; top: 18.75%; width: 37.5%; height: 6.25%;"
-          />
-          <img
-            :src="iconCertBar"
-            alt=""
-            style="position: absolute; left: 31.25%; top: 31.25%; width: 37.5%; height: 6.25%;"
-          />
-          <img
-            :src="iconCertHalf"
-            alt=""
-            style="position: absolute; left: 31.25%; top: 43.75%; width: 18.75%; height: 6.25%;"
-          />
-          <img
-            :src="iconCertHalf"
-            alt=""
-            style="position: absolute; left: 31.25%; top: 75%; width: 18.75%; height: 6.25%;"
-          />
-          <img
-            :src="iconCertDoc"
-            alt=""
-            style="position: absolute; left: 18.75%; top: 6.25%; width: 62.5%; height: 87.5%;"
-          />
-        </div>
-        <span>证书验证</span>
-      </div>
-      <div class="settings-item-body">
-        <div class="settings-desc">
-          打开证书验证，在某些机型下需要关闭证书验证以进行连接（在一般情况下需要打开才能进行连接）
-        </div>
-        <NSwitch
-          size="small"
-          :value="props.settings.tlsVerify"
-          aria-label="证书验证"
-          @update:value="(val) => emit('update', { ...props.settings, tlsVerify: val })"
-        />
-      </div>
+    <div class="sn-footnote">
+      <span>设置会自动保存，网络策略变更将在下次重连时生效</span>
     </div>
   </div>
 </template>

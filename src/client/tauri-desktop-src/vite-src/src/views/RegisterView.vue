@@ -7,6 +7,7 @@ import type { LoginPrefs, RegisterRequest } from '../types';
 
 defineProps<{
   loginPrefs: LoginPrefs;
+  versionText: string;
 }>();
 
 const emit = defineEmits<{
@@ -35,7 +36,7 @@ function clearFeedback() {
   }
 }
 
-async function handleSubmit(req: RegisterRequest) {
+function handleSubmit(req: RegisterRequest) {
   if (submitting.value) return;
 
   if (!req.server.trim()) {
@@ -67,7 +68,6 @@ async function handleSubmit(req: RegisterRequest) {
   invalidField.value = '';
   submitting.value = true;
   showStatus('正在校验激活码...', 'loading');
-  await new Promise((resolve) => window.setTimeout(resolve, 260));
   emit('registerSubmit', req);
 }
 
@@ -85,15 +85,18 @@ defineExpose({
 
 <template>
   <div class="login-shell">
-    <LoginHeader welcome="注册 Stannum SSLVPN" />
-
-    <LoginStatusBar
-      :visible="statusVisible"
-      :message="statusMessage"
-      :tone="statusTone"
+    <LoginHeader
+      title="注册 Stannum SSLVPN"
+      subtitle="使用企业发放的激活码创建账号"
     />
 
-    <div class="login-main-area">
+    <div class="login-center">
+      <LoginStatusBar
+        :visible="statusVisible"
+        :message="statusMessage"
+        :tone="statusTone"
+      />
+
       <RegisterForm
         :login-prefs="loginPrefs"
         :submitting="submitting"
@@ -105,5 +108,7 @@ defineExpose({
         @remove-server="(host) => emit('removeServer', host)"
       />
     </div>
+
+    <div class="login-version">{{ versionText }}</div>
   </div>
 </template>

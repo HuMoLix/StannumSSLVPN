@@ -81,6 +81,34 @@ pub fn format_display_version(raw: &str) -> String {
     }
 }
 
+/// Parses a build tag (`vYYYYMMDDHHMM[a-z]`) or SemVer (`major.minor.patch`) into a
+/// comparable `(major, minor, patch)` tuple.
+pub fn parse_comparable_version(raw: &str) -> Option<(u64, u64, u64)> {
+    let trimmed = raw.trim();
+    let semver = build_tag_to_semver(trimmed).unwrap_or_else(|| {
+        trimmed
+            .strip_prefix('v')
+            .unwrap_or(trimmed)
+            .split('-')
+            .next()
+            .unwrap_or(trimmed)
+            .to_string()
+    });
+    let mut parts = semver.split('.');
+    let major: u64 = parts.next()?.parse().ok()?;
+    let minor: u64 = parts.next()?.parse().ok()?;
+    let patch: u64 = parts.next()?.parse().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((major, minor, patch))
+}
+
+/// Compares two build tags or SemVer strings semantically.
+pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+    Some(parse_comparable_version(a)?.cmp(&parse_comparable_version(b)?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +167,28 @@ mod tests {
         assert_eq!(semver_to_build_tag("1.0.0"), None);
         assert_eq!(format_display_version("1.0.0"), "v1.0.0");
         assert_eq!(format_display_version("v1.0.0"), "v1.0.0");
+    }
+
+    #[test]
+    fn compares_build_tags_and_semver_across_formats() {
+        use std::cmp::Ordering;
+
+        assert_eq!(
+            compare_versions("v202612300535a", "2026.1230.13910"),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_versions("v202612300535a", "v202612300536a"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_versions("v202612300535b", "v202612300535a"),
+            Some(Ordering::Greater)
+        );
+        assert_eq!(
+            compare_versions("1.2.3", "1.2.4-beta"),
+            Some(Ordering::Less)
+        );
+        assert_eq!(compare_versions("invalid", "1.0.0"), None);
     }
 }
