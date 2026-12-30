@@ -1,17 +1,66 @@
-# Local build scripts
+# Local build scripts & agent rules
 scripts/
+AGENTS.md
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+src/server/config/local.toml
+src/server/config/*.local.toml
 
 # Node / Vite
 **/node_modules/
 **/dist/
+**/dist-ssr/
+*.tsbuildinfo
+*.local
 
 # Rust / Tauri
 **/target/
+**/*.rs.bk
+*.pdb
 src/client/tauri-desktop-src/desktop-src/gen/schemas/
+
+# Server Runtime Data (SQLite / Redis)
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.sqlite3-journal
+dump.rdb
+appendonly.aof
+appendonlydir/
+src/server/data/*
+!src/server/data/.gitkeep
+
+# Logs / Coverage / Temp
+logs/
+*.log
+*.tmp
+*.swp
+*.swo
+coverage/
+lcov.info
+*.profraw
 
 # IDE / OS
 .vscode/
 .vs/
+.idea/
 *.user
 Thumbs.db
+ehthumbs.db
+Desktop.ini
 .DS_Store
