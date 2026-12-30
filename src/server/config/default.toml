@@ -1,0 +1,28 @@
+# Shared baseline configuration for Stannum SSLVPN Server (`stannum-api` + `stannum-worker`)
+server_name = "stannum-gw-1"
+listen_addr = "0.0.0.0:4433"
+enable_quic = true
+enable_tls_tcp = true
+
+subnet_cidr = "10.10.0.0/16"
+gateway_ip = "10.10.0.1"
+dns_servers = ["1.1.1.1", "8.8.8.8"]
+mtu = 1420
+enable_padding = true
+
+auto_generate_cert = true
+cert_sans = ["localhost", "127.0.0.1", "vpn.local"]
+
+tun_enabled = false
+tun_name = "stannum0"
+strict_init_check = false
+
+jwt_secret = "stannum-dev-secret-change-in-production"
+access_token_ttl_secs = 3600
+refresh_token_ttl_secs = 604800
+rate_limit_rpm = 300
+
+server_version = "v202612300549a"
+min_client_version = "v202601010000a"
+latest_client_version = "v202612300549a"
+worker_interval_secs = 60

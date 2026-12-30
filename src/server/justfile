@@ -1,0 +1,16 @@
+default: test
+
+dev:
+    cargo run --bin stannum-api -- --env development
+
+worker:
+    cargo run --bin stannum-worker
+
+tunnel-only:
+    cargo run --bin stannum-tunnel -- --dev
+
+test:
+    cargo test --workspace
+
+build:
+    cargo build --workspace --release

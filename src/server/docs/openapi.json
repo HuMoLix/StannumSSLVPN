@@ -1,0 +1,41 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Stannum SSLVPN API",
+    "version": "1.0.0",
+    "description": "All external HTTPS APIs live in crates/stannum-api and share the TLS 1.3 port with STP-1 via ALPN (`http/1.1` vs `stannum-stp1`). Live schema served at GET /openapi.json."
+  },
+  "paths": {
+    "/api/hi": { "get": { "summary": "Server discovery, STP-1 check, and version compatibility gate" } },
+    "/healthz": { "get": { "summary": "Liveness probe" } },
+    "/readyz": { "get": { "summary": "Readiness probe" } },
+    "/openapi.json": { "get": { "summary": "Dynamic OpenAPI 3.1 document" } },
+    "/api/v1/auth/login": { "post": { "summary": "Login and receive access/refresh tokens" } },
+    "/api/v1/auth/register": { "post": { "summary": "Register with activation code" } },
+    "/api/v1/auth/refresh": { "post": { "summary": "Refresh token pair" } },
+    "/api/v1/auth/logout": { "post": { "summary": "Revoke tokens" } },
+    "/api/v1/auth/password": { "post": { "summary": "Change password" } },
+    "/api/v1/profile": { "get": { "summary": "Get profile & license history" } },
+    "/api/v1/devices": { "get": { "summary": "List bound devices" } },
+    "/api/v1/devices/unbind": { "post": { "summary": "Unbind device" } },
+    "/api/v1/gateways": { "get": { "summary": "List gateways" } },
+    "/api/v1/sessions": { "get": { "summary": "List my live sessions" } },
+    "/api/v1/updates/check": { "get": { "summary": "Check client version update" } },
+    "/api/v1/admin/users": { "get": { "summary": "List users" } },
+    "/api/v1/admin/users/{username}": { "put": { "summary": "Edit user" } },
+    "/api/v1/admin/users/{username}/toggle-status": { "post": { "summary": "Ban/unban user" } },
+    "/api/v1/admin/users/{username}/kick": { "post": { "summary": "Kick user live tunnels" } },
+    "/api/v1/admin/licenses": { "get": { "summary": "List licenses" }, "post": { "summary": "Generate licenses" } },
+    "/api/v1/admin/licenses/{code}/revoke": { "post": { "summary": "Revoke unused license" } },
+    "/api/v1/admin/licenses/{code}": { "delete": { "summary": "Delete non-used license" } },
+    "/api/v1/admin/devices": { "get": { "summary": "List all devices" } },
+    "/api/v1/admin/devices/{username}/unbind": { "post": { "summary": "Force unbind devices" } },
+    "/api/v1/admin/gateways": { "get": { "summary": "List gateways" }, "post": { "summary": "Upsert gateway" } },
+    "/api/v1/admin/gateways/metrics": { "get": { "summary": "Runtime gateway metrics" } },
+    "/api/v1/admin/gateways/{host}": { "delete": { "summary": "Delete gateway" } },
+    "/api/v1/admin/sessions": { "get": { "summary": "List live tunnel sessions" } },
+    "/api/v1/admin/sessions/{session_id}/kick": { "post": { "summary": "Kick specific session" } },
+    "/api/v1/admin/roles": { "get": { "summary": "List RBAC roles" } },
+    "/api/v1/admin/audit-logs": { "get": { "summary": "List audit logs" } }
+  }
+}

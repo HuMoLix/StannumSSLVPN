@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/stannum-domain",
+    "crates/stannum-app",
+    "crates/stannum-infra",
+    "crates/stannum-tunnel",
+    "crates/stannum-api",
+    "crates/stannum-worker",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"

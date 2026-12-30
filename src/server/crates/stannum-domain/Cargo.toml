@@ -1,0 +1,9 @@
+[package]
+name = "stannum-domain"
+version.workspace = true
+edition.workspace = true
+description = "Core domain entities, invariants, RBAC policy, and error types for Stannum SSLVPN"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"

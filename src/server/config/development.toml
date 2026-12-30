@@ -1,0 +1,8 @@
+# Local development overlay
+listen_addr = "127.0.0.1:4433"
+api_listen_addr = "127.0.0.1:18443"
+tun_enabled = false
+strict_init_check = false
+auto_generate_cert = true
+data_file = "data/stannum-dev.json"
+rate_limit_rpm = 1200

@@ -1,0 +1,12 @@
+[package]
+name = "stannum-worker"
+version.workspace = true
+edition.workspace = true
+description = "Background maintenance worker for Stannum SSLVPN (session cleanup, quota checks, gateway health, audit archive)"
+
+[dependencies]
+stannum-app = { path = "../stannum-app" }
+stannum-domain = { path = "../stannum-domain" }
+stannum-infra = { path = "../stannum-infra" }
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"

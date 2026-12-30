@@ -1,0 +1,57 @@
+[package]
+name = "stannum-api"
+version.workspace = true
+edition.workspace = true
+description = "Unified external HTTPS API + STP-1 gateway entrypoint for Stannum SSLVPN"
+
+[lib]
+name = "stannum_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "stannum-api"
+path = "src/main.rs"
+
+[dependencies]
+async-trait = "0.1"
+axum = { version = "0.8", features = ["json", "query", "macros"] }
+hyper = { version = "1", features = ["server", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["server-auto", "tokio"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+stannum-app = { path = "../stannum-app" }
+stannum-domain = { path = "../stannum-domain" }
+stannum-infra = { path = "../stannum-infra" }
+stannum-protocol = { path = "../../../protocol" }
+stannum-tunnel = { path = "../stannum-tunnel" }
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors"] }
+tower-service = "0.3"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+stannum-core = { path = "../../../client/rust-src" }
+tower = { version = "0.5", features = ["util"] }
+
+[[test]]
+name = "auth_flow"
+path = "../../tests/auth_flow.rs"
+
+[[test]]
+name = "license_and_device"
+path = "../../tests/license_and_device.rs"
+
+[[test]]
+name = "rbac_permissions"
+path = "../../tests/rbac_permissions.rs"
+
+[[test]]
+name = "session_lifecycle"
+path = "../../tests/session_lifecycle.rs"
+
+[[test]]
+name = "init_preflight"
+path = "../../tests/init_preflight.rs"

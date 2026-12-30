@@ -1,0 +1,9 @@
+# Production deployment overlay (override secrets/certs via env vars or mounted files)
+listen_addr = "0.0.0.0:443"
+tun_enabled = true
+strict_init_check = true
+auto_generate_cert = false
+cert_pem_path = "/etc/stannum/fullchain.pem"
+key_pem_path = "/etc/stannum/privkey.pem"
+data_file = "/var/lib/stannum/stannum.db.json"
+rate_limit_rpm = 300

@@ -1,0 +1,10 @@
+[package]
+name = "stannum-app"
+version.workspace = true
+edition.workspace = true
+description = "Application services and hexagonal ports for Stannum SSLVPN"
+
+[dependencies]
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+stannum-domain = { path = "../stannum-domain" }
