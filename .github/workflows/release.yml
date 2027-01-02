@@ -343,12 +343,55 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout repository (CHANGELOG.md)
+        uses: actions/checkout@v6
+
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: release-*
           path: dist-artifacts
           merge-multiple: true
+
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
+          SEMVER: ${{ needs.prepare.outputs.semver }}
+        run: |
+          node <<'EOF'
+          const fs = require('node:fs');
+
+          const tag = process.env.VERSION_TAG;
+          const semver = process.env.SEMVER;
+          const fallback = `Stannum SSLVPN ${tag}`;
+
+          function escapeRegExp(s) {
+            return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          }
+
+          let notes = fallback;
+          if (fs.existsSync('CHANGELOG.md')) {
+            const raw = fs.readFileSync('CHANGELOG.md', 'utf8');
+            const candidates = [tag, semver].filter(Boolean);
+            for (const ver of candidates) {
+              const re = new RegExp(`^##\\s+(?:\\[${escapeRegExp(ver)}\\]|${escapeRegExp(ver)})(?:\\s+-\\s+.*)?\\r?$`, 'm');
+              const match = re.exec(raw);
+              if (match) {
+                const rest = raw.slice(match.index + match[0].length);
+                const nextIdx = rest.search(/^##\s+/m);
+                const body = (nextIdx >= 0 ? rest.slice(0, nextIdx) : rest).trim();
+                if (body) {
+                  notes = body;
+                  break;
+                }
+              }
+            }
+          }
+
+          fs.writeFileSync('release-notes.md', `${notes}\n`, 'utf8');
+          console.log(`Extracted release notes for ${tag} (${notes.length} chars):\n`);
+          console.log(notes.slice(0, 600));
+          EOF
 
       - name: Generate unified latest.json
         env:
@@ -391,9 +434,13 @@ jobs:
             .map((s) => s.trim())
             .filter(Boolean);
 
+          const notes = fs.existsSync('release-notes.md')
+            ? fs.readFileSync('release-notes.md', 'utf8').trim() || `Stannum SSLVPN ${tag}`
+            : `Stannum SSLVPN ${tag}`;
+
           const latest = {
             version: process.env.SEMVER,
-            notes: `Stannum SSLVPN ${tag}`,
+            notes,
             pub_date: new Date().toISOString(),
             supported_server_versions: supportedServerVersions,
             platforms,
@@ -414,6 +461,7 @@ jobs:
         run: |
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" publish-assets/* --clobber --repo "$REPO"
+            gh release edit "$TAG" --repo "$REPO" --title "Stannum SSLVPN $TAG" --notes-file release-notes.md
           else
             EXTRA_FLAGS=()
             if [ "$IS_PRERELEASE" = "true" ]; then EXTRA_FLAGS+=(--prerelease); fi
@@ -422,6 +470,6 @@ jobs:
               --repo "$REPO" \
               --target "$COMMIT_SHA" \
               --title "Stannum SSLVPN $TAG" \
-              --notes "Cross-platform release $TAG (Windows x64 / macOS arm64 & x64 / Linux x64)." \
+              --notes-file release-notes.md \
               "${EXTRA_FLAGS[@]}"
           fi
