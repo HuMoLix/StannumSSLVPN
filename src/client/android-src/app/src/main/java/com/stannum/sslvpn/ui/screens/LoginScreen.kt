@@ -1,14 +1,11 @@
 package com.stannum.sslvpn.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,8 +13,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,35 +24,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,10 +57,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -81,26 +68,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stannum.sslvpn.R
 import com.stannum.sslvpn.data.StageNotice
 import com.stannum.sslvpn.data.StannumRepository
+import com.stannum.sslvpn.ui.components.DesktopCheckbox
+import com.stannum.sslvpn.ui.components.DesktopIconButton
+import com.stannum.sslvpn.ui.components.DesktopLinkButton
+import com.stannum.sslvpn.ui.components.DesktopPrimaryButton
+import com.stannum.sslvpn.ui.components.DesktopSecondaryButton
+import com.stannum.sslvpn.ui.components.IconHoverTone
 import com.stannum.sslvpn.ui.components.InsetDivider
-import com.stannum.sslvpn.ui.components.InsetGroupedCard
-import com.stannum.sslvpn.ui.components.PrimaryActionButton
+import com.stannum.sslvpn.ui.components.LoginBackdropCanvas
+import com.stannum.sslvpn.ui.components.StannumCard
+import com.stannum.sslvpn.ui.components.StannumDialog
+import com.stannum.sslvpn.ui.components.StannumTextField
 import com.stannum.sslvpn.ui.components.TabularMonoText
 import com.stannum.sslvpn.ui.components.ToastTone
-import com.stannum.sslvpn.ui.components.tactilePress
 import com.stannum.sslvpn.ui.theme.LocalReducedMotion
 import com.stannum.sslvpn.ui.theme.LocalStannumColors
 import com.stannum.sslvpn.ui.theme.MotionTokens
 import kotlinx.coroutines.launch
 import uniffi.stannum_android_ffi.MobileCertChallenge
+import uniffi.stannum_android_ffi.MobileException
 import uniffi.stannum_android_ffi.MobileSnapshot
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+private enum class StatusSlotTone { INFO, ERROR, SUCCESS }
+
 @Composable
 fun LoginScreen(
     snapshot: MobileSnapshot,
@@ -126,60 +123,49 @@ fun LoginScreen(
     var registerMode by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var langMenuOpen by remember { mutableStateOf(false) }
-    var termsSheetTitle by remember { mutableStateOf<String?>(null) }
+    var historyOpen by remember { mutableStateOf(false) }
+    var docDialogTitle by remember { mutableStateOf<String?>(null) }
+
+    var invalidField by remember { mutableStateOf("") }
+    var localStatus by remember { mutableStateOf("") }
+    var localStatusTone by remember { mutableStateOf(StatusSlotTone.INFO) }
 
     val pendingCert by repository.pendingCertChallenge.collectAsState()
     val forceUpdateMsg by repository.forceUpdateNotice.collectAsState()
     val updateCheck by repository.updateCheck.collectAsState()
 
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = c.brand,
-        unfocusedBorderColor = c.borderDefault,
-        focusedLabelColor = c.brand,
-        unfocusedLabelColor = c.textTertiary,
-        cursorColor = c.brand,
-        focusedTextColor = c.textPrimary,
-        unfocusedTextColor = c.textPrimary,
-    )
-
+    val errServerRequired = stringResource(R.string.login_err_server_required)
+    val errAccountRequired = stringResource(R.string.login_err_account_required)
+    val errPasswordRequired = stringResource(R.string.login_err_password_required)
+    val errActivationRequired = stringResource(R.string.login_err_activation_required)
+    val agreeRequiredText = stringResource(R.string.login_agree_required)
     val regSuccessText = stringResource(R.string.register_success_toast)
     val copiedText = stringResource(R.string.toast_copied)
-    val agreeRequiredText = stringResource(R.string.login_agree_required)
     val termsTitle = stringResource(R.string.login_terms_title)
     val privacyTitle = stringResource(R.string.login_privacy_title)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(c.canvas),
-    ) {
-        // Subtle ambient static radial wash (zero loop, pure calm visual hierarchy)
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        c.brand.copy(alpha = if (c.isDark) 0.14f else 0.08f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(size.width * 0.85f, size.height * 0.08f),
-                    radius = size.width * 0.85f,
-                ),
-                center = Offset(size.width * 0.85f, size.height * 0.08f),
-                radius = size.width * 0.85f,
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        c.tileIndigoFg.copy(alpha = if (c.isDark) 0.10f else 0.05f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(size.width * 0.12f, size.height * 0.90f),
-                    radius = size.width * 0.75f,
-                ),
-                center = Offset(size.width * 0.12f, size.height * 0.90f),
-                radius = size.width * 0.75f,
-            )
+    val statusText = when {
+        stage.message.isNotBlank() -> stage.message
+        localStatus.isNotBlank() -> localStatus
+        else -> ""
+    }
+    val statusTone = if (stage.message.isNotBlank()) StatusSlotTone.INFO else localStatusTone
+    val statusAlpha by animateFloatAsState(
+        targetValue = if (statusText.isNotBlank()) 1f else 0f,
+        animationSpec = tween(if (reduced) 0 else 160),
+        label = "statusSlotAlpha",
+    )
+
+    fun clearFeedback() {
+        invalidField = ""
+        if (localStatusTone == StatusSlotTone.ERROR || localStatusTone == StatusSlotTone.INFO) {
+            localStatus = ""
         }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Authentic desktop LoginBackdrop.vue SVG ported to Canvas
+        LoginBackdropCanvas(modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
@@ -187,34 +173,31 @@ fun LoginScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top Language Pill
+            // Top Language Switcher Bar (mirrors .login-topbar)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
                 horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box {
-                    val langInteraction = remember { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
-                            .height(34.dp)
-                            .tactilePress(langInteraction)
-                            .clip(CircleShape)
-                            .background(c.surface)
-                            .border(0.5.dp, c.borderSubtle, CircleShape)
-                            .clickable(interactionSource = langInteraction, indication = null) {
-                                langMenuOpen = true
-                            }
-                            .padding(horizontal = 12.dp),
+                            .height(30.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .clickable { langMenuOpen = true }
+                            .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Language,
+                            imageVector = Icons.Outlined.Language,
                             contentDescription = null,
-                            tint = c.textSecondary,
+                            tint = c.textTertiary,
                             modifier = Modifier.size(15.dp),
                         )
                         Text(
@@ -233,6 +216,7 @@ fun LoginScreen(
                     DropdownMenu(
                         expanded = langMenuOpen,
                         onDismissRequest = { langMenuOpen = false },
+                        modifier = Modifier.background(c.surface),
                     ) {
                         listOf(
                             "system" to stringResource(R.string.lang_system),
@@ -242,12 +226,10 @@ fun LoginScreen(
                             "ja-JP" to "日本語",
                         ).forEach { (tag, label) ->
                             DropdownMenuItem(
-                                text = { Text(label) },
+                                text = { Text(label, color = c.textPrimary, fontSize = 13.sp) },
                                 onClick = {
                                     langMenuOpen = false
-                                    scope.launch {
-                                        repository.updateSettings(language = tag)
-                                    }
+                                    scope.launch { repository.updateSettings(language = tag) }
                                 },
                             )
                         }
@@ -255,345 +237,476 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.weight(1f, fill = true))
+            Spacer(Modifier.height(16.dp))
 
-            // Brand Mark
-            Box(
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(c.brandSoft)
-                    .border(0.5.dp, c.brand.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.VpnKey,
-                    contentDescription = null,
-                    tint = c.brand,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = stringResource(R.string.app_name),
-                color = c.textPrimary,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.52).sp,
-            )
-            Spacer(Modifier.height(4.dp))
+            // Clean typographic heading (matches LoginHeader.vue — zero icon box)
             AnimatedContent(
                 targetState = registerMode,
                 transitionSpec = {
                     if (reduced) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                    else fadeIn(tween(MotionTokens.QUICK_MS, easing = MotionTokens.EaseOutStrong)) togetherWith
-                        fadeOut(tween(MotionTokens.EXIT_MS, easing = MotionTokens.EaseOutStrong))
+                    else fadeIn(tween(MotionTokens.QUICK_MS)) togetherWith fadeOut(tween(MotionTokens.EXIT_MS))
                 },
-                label = "subtitleSwitch",
+                label = "headingSwitch",
             ) { isReg ->
-                Text(
-                    text = if (isReg) stringResource(R.string.register_subtitle)
-                    else stringResource(R.string.login_subtitle),
-                    color = c.textSecondary,
-                    fontSize = 13.5.sp,
-                )
-            }
-
-            Spacer(Modifier.height(22.dp))
-
-            // Staged Auth Progress Banner
-            AnimatedVisibility(
-                visible = stage.message.isNotBlank(),
-                enter = fadeIn(tween(MotionTokens.QUICK_MS, easing = MotionTokens.EaseOutStrong)) + expandVertically(),
-                exit = fadeOut(tween(MotionTokens.EXIT_MS)) + shrinkVertically(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.brandSoft)
-                        .border(0.5.dp, c.brand.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(15.dp),
-                        strokeWidth = 2.dp,
-                        color = c.brand,
+                    Text(
+                        text = if (isReg) stringResource(R.string.register_title)
+                        else stringResource(R.string.app_name),
+                        color = c.textPrimary,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.48).sp,
+                        textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = stage.message,
-                        color = c.brand,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
+                        text = if (isReg) stringResource(R.string.register_subtitle)
+                        else stringResource(R.string.login_subtitle),
+                        color = c.textTertiary,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
 
-            // Main Form Inset Card
-            InsetGroupedCard {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedTextField(
-                        value = server,
-                        onValueChange = { server = it },
-                        label = { Text(stringResource(R.string.field_server)) },
-                        placeholder = { Text("host:4433", fontSize = 14.sp) },
-                        singleLine = true,
-                        enabled = !busy,
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(10.dp),
-                        textStyle = TextStyle(fontSize = 15.sp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+            Spacer(Modifier.height(10.dp))
 
-                    if (snapshot.serverHistory.isNotEmpty() && !registerMode) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            snapshot.serverHistory.take(4).forEach { host ->
-                                val active = server == host
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (active) c.brandSoft else c.subtle)
-                                        .border(
-                                            0.5.dp,
-                                            if (active) c.brand.copy(alpha = 0.35f) else c.borderSubtle,
-                                            RoundedCornerShape(8.dp),
-                                        )
-                                        .clickable(enabled = !busy) { server = host }
-                                        .padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    TabularMonoText(
-                                        text = host,
-                                        color = if (active) c.brand else c.textSecondary,
-                                        style = TextStyle(fontSize = 12.sp),
-                                        maxLines = 1,
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.common_delete),
-                                        tint = c.textTertiary,
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clickable(enabled = !busy) {
-                                                scope.launch { repository.removeServerHistory(host) }
-                                            },
-                                    )
-                                }
-                            }
-                        }
+            // Reserved 34dp Status Bar Slot (Zero layout shift — matches LoginStatusBar.vue)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .alpha(statusAlpha),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (statusText.isNotBlank()) {
+                    val (bg, fg) = when (statusTone) {
+                        StatusSlotTone.ERROR -> c.dangerBg to c.danger
+                        StatusSlotTone.SUCCESS -> c.successBg to c.success
+                        StatusSlotTone.INFO -> c.infoBg to c.brand
                     }
-
-                    OutlinedTextField(
-                        value = account,
-                        onValueChange = { account = it },
-                        label = { Text(stringResource(R.string.field_account)) },
-                        singleLine = true,
-                        enabled = !busy,
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(10.dp),
-                        textStyle = TextStyle(fontSize = 15.sp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.field_password)) },
-                        singleLine = true,
-                        enabled = !busy,
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(10.dp),
-                        textStyle = TextStyle(fontSize = 15.sp),
-                        visualTransformation = if (passwordVisible) VisualTransformation.None
-                        else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(
-                                    imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff
-                                    else Icons.Rounded.Visibility,
-                                    contentDescription = null,
-                                    tint = c.textTertiary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    AnimatedVisibility(visible = registerMode) {
-                        OutlinedTextField(
-                            value = activationCode,
-                            onValueChange = { activationCode = it },
-                            label = { Text(stringResource(R.string.field_activation_code)) },
-                            singleLine = true,
-                            enabled = !busy,
-                            colors = fieldColors,
-                            shape = RoundedCornerShape(10.dp),
-                            textStyle = TextStyle(fontSize = 15.sp),
-                            modifier = Modifier.fillMaxWidth(),
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = 360.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(bg)
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        if (statusTone == StatusSlotTone.INFO && busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                strokeWidth = 1.6.dp,
+                                color = fg,
+                            )
+                        }
+                        Text(
+                            text = statusText,
+                            color = fg,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+            }
 
-                    if (!registerMode) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable(enabled = !busy) {
-                                    rememberPassword = !rememberPassword
-                                    if (!rememberPassword) autoLogin = false
-                                },
-                            ) {
-                                Checkbox(
-                                    checked = rememberPassword,
-                                    onCheckedChange = {
-                                        rememberPassword = it
-                                        if (!it) autoLogin = false
-                                    },
-                                    enabled = !busy,
-                                    colors = CheckboxDefaults.colors(checkedColor = c.brand),
-                                )
-                                Text(
-                                    text = stringResource(R.string.login_remember_password),
-                                    color = c.textSecondary,
-                                    fontSize = 13.sp,
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable(enabled = !busy) {
-                                    autoLogin = !autoLogin
-                                    if (autoLogin) rememberPassword = true
-                                },
-                            ) {
-                                Checkbox(
-                                    checked = autoLogin,
-                                    onCheckedChange = {
-                                        autoLogin = it
-                                        if (it) rememberPassword = true
-                                    },
-                                    enabled = !busy,
-                                    colors = CheckboxDefaults.colors(checkedColor = c.brand),
-                                )
-                                Text(
-                                    text = stringResource(R.string.login_auto_login),
-                                    color = c.textSecondary,
-                                    fontSize = 13.sp,
-                                )
-                            }
-                        }
-                    }
+            Spacer(Modifier.height(8.dp))
 
-                    PrimaryActionButton(
-                        text = if (registerMode) stringResource(R.string.action_register)
-                        else stringResource(R.string.action_login),
-                        enabled = !busy,
-                        loading = busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            if (!agreedTerms) {
-                                repository.showToast(agreeRequiredText, ToastTone.ERROR)
-                                return@PrimaryActionButton
-                            }
-                            busy = true
-                            scope.launch {
-                                if (registerMode) {
-                                    val res = repository.register(server, account, password, activationCode)
-                                    if (res.isSuccess) {
-                                        registerMode = false
-                                        activationCode = ""
-                                        repository.showToast(regSuccessText, ToastTone.SUCCESS)
+            // Desktop-proportioned form wrapper (max 340dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 340.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Inner .login-form-card (inputs ONLY, matches LoginForm.vue & RegisterForm.vue)
+                StannumCard(cornerRadius = 14.dp) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp),
+                    ) {
+                        // Server field + ServerHistoryInput dropdown
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            StannumTextField(
+                                value = server,
+                                onValueChange = {
+                                    server = it
+                                    clearFeedback()
+                                },
+                                placeholder = stringResource(R.string.field_server),
+                                enabled = !busy,
+                                isError = invalidField == "server",
+                                leadingIcon = Icons.Outlined.Public,
+                                trailingContent = if (snapshot.serverHistory.isNotEmpty()) {
+                                    {
+                                        DesktopIconButton(
+                                            icon = Icons.Outlined.KeyboardArrowDown,
+                                            contentDescription = null,
+                                            enabled = !busy,
+                                            size = 24.dp,
+                                            iconSize = 16.dp,
+                                            onClick = { historyOpen = !historyOpen },
+                                        )
                                     }
                                 } else {
-                                    repository.login(server, account, password, rememberPassword, autoLogin)
+                                    null
+                                },
+                            )
+                            DropdownMenu(
+                                expanded = historyOpen && snapshot.serverHistory.isNotEmpty(),
+                                onDismissRequest = { historyOpen = false },
+                                modifier = Modifier
+                                    .widthIn(min = 260.dp)
+                                    .background(c.surface),
+                            ) {
+                                snapshot.serverHistory.forEach { host ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                TabularMonoText(
+                                                    text = host,
+                                                    color = c.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = TextStyle(fontSize = 13.sp),
+                                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                                )
+                                                DesktopIconButton(
+                                                    icon = Icons.Outlined.Close,
+                                                    contentDescription = stringResource(R.string.common_delete),
+                                                    hoverTone = IconHoverTone.DANGER,
+                                                    size = 24.dp,
+                                                    iconSize = 14.dp,
+                                                    onClick = {
+                                                        if (server.trim().equals(host, ignoreCase = true)) {
+                                                            server = ""
+                                                        }
+                                                        scope.launch { repository.removeServerHistory(host) }
+                                                    },
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            server = host
+                                            historyOpen = false
+                                            clearFeedback()
+                                        },
+                                    )
                                 }
-                                busy = false
                             }
-                        },
-                    )
+                        }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        TextButton(
-                            onClick = { registerMode = !registerMode },
+                        // Account field
+                        StannumTextField(
+                            value = account,
+                            onValueChange = {
+                                account = it
+                                clearFeedback()
+                            },
+                            placeholder = stringResource(R.string.field_account),
                             enabled = !busy,
-                        ) {
-                            Text(
-                                text = if (registerMode) stringResource(R.string.back_to_login)
-                                else stringResource(R.string.go_to_register),
-                                color = c.brand,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
+                            isError = invalidField == "account",
+                            leadingIcon = Icons.Outlined.Person,
+                            trailingContent = if (account.isNotEmpty() && !busy) {
+                                {
+                                    DesktopIconButton(
+                                        icon = Icons.Outlined.Close,
+                                        contentDescription = null,
+                                        size = 22.dp,
+                                        iconSize = 13.dp,
+                                        onClick = { account = "" },
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        )
+
+                        // Password field
+                        StannumTextField(
+                            value = password,
+                            onValueChange = {
+                                password = it
+                                clearFeedback()
+                            },
+                            placeholder = stringResource(R.string.field_password),
+                            enabled = !busy,
+                            isError = invalidField == "password",
+                            leadingIcon = Icons.Outlined.Lock,
+                            visualTransformation = if (passwordVisible) VisualTransformation.None
+                            else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingContent = {
+                                DesktopIconButton(
+                                    icon = if (passwordVisible) Icons.Outlined.VisibilityOff
+                                    else Icons.Outlined.Visibility,
+                                    contentDescription = null,
+                                    size = 24.dp,
+                                    iconSize = 15.dp,
+                                    onClick = { passwordVisible = !passwordVisible },
+                                )
+                            },
+                        )
+
+                        // Activation code (Register mode only)
+                        if (registerMode) {
+                            StannumTextField(
+                                value = activationCode,
+                                onValueChange = {
+                                    activationCode = it
+                                    clearFeedback()
+                                },
+                                placeholder = stringResource(R.string.field_activation_code),
+                                enabled = !busy,
+                                isError = invalidField == "activationCode",
+                                mono = true,
+                                leadingIcon = Icons.Outlined.Key,
                             )
                         }
                     }
                 }
+
+                // Options row OUTSIDE card (mirrors .login-options-row / .register-meta-row)
+                if (!registerMode) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp, start = 2.dp, end = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                modifier = Modifier.clickable(
+                                    enabled = !busy,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    rememberPassword = !rememberPassword
+                                    if (!rememberPassword) autoLogin = false
+                                },
+                            ) {
+                                DesktopCheckbox(
+                                    checked = rememberPassword,
+                                    enabled = !busy,
+                                    onCheckedChange = {
+                                        rememberPassword = it
+                                        if (!it) autoLogin = false
+                                    },
+                                )
+                                Text(
+                                    text = stringResource(R.string.login_remember_password),
+                                    color = c.textSecondary,
+                                    fontSize = 12.5.sp,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                modifier = Modifier.clickable(
+                                    enabled = !busy,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    autoLogin = !autoLogin
+                                    if (autoLogin) rememberPassword = true
+                                },
+                            ) {
+                                DesktopCheckbox(
+                                    checked = autoLogin,
+                                    enabled = !busy,
+                                    onCheckedChange = {
+                                        autoLogin = it
+                                        if (it) rememberPassword = true
+                                    },
+                                )
+                                Text(
+                                    text = stringResource(R.string.login_auto_login),
+                                    color = c.textSecondary,
+                                    fontSize = 12.5.sp,
+                                )
+                            }
+                        }
+                        DesktopLinkButton(
+                            text = stringResource(R.string.go_to_register),
+                            enabled = !busy,
+                            onClick = {
+                                clearFeedback()
+                                registerMode = true
+                            },
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp, end = 2.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        DesktopLinkButton(
+                            text = stringResource(R.string.back_to_login),
+                            enabled = !busy,
+                            onClick = {
+                                clearFeedback()
+                                registerMode = false
+                            },
+                        )
+                    }
+                }
+
+                // Full-width desktop submit button (42dp height, 10dp-ish radius)
+                Spacer(Modifier.height(16.dp))
+                DesktopPrimaryButton(
+                    text = when {
+                        busy && registerMode -> stringResource(R.string.register_submitting)
+                        busy -> stringResource(R.string.login_submitting)
+                        registerMode -> stringResource(R.string.action_register)
+                        else -> stringResource(R.string.action_login)
+                    },
+                    enabled = !busy,
+                    loading = busy,
+                    height = 42.dp,
+                    letterSpacingSp = 0.8f,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        when {
+                            server.isBlank() -> {
+                                invalidField = "server"
+                                localStatus = errServerRequired
+                                localStatusTone = StatusSlotTone.ERROR
+                            }
+                            account.isBlank() -> {
+                                invalidField = "account"
+                                localStatus = errAccountRequired
+                                localStatusTone = StatusSlotTone.ERROR
+                            }
+                            password.isEmpty() -> {
+                                invalidField = "password"
+                                localStatus = errPasswordRequired
+                                localStatusTone = StatusSlotTone.ERROR
+                            }
+                            registerMode && activationCode.isBlank() -> {
+                                invalidField = "activationCode"
+                                localStatus = errActivationRequired
+                                localStatusTone = StatusSlotTone.ERROR
+                            }
+                            !agreedTerms -> {
+                                invalidField = "agreement"
+                                localStatus = agreeRequiredText
+                                localStatusTone = StatusSlotTone.ERROR
+                            }
+                            else -> {
+                                invalidField = ""
+                                localStatus = ""
+                                busy = true
+                                scope.launch {
+                                    if (registerMode) {
+                                        val res = repository.register(server, account, password, activationCode)
+                                        if (res.isSuccess) {
+                                            registerMode = false
+                                            activationCode = ""
+                                            localStatus = regSuccessText
+                                            localStatusTone = StatusSlotTone.SUCCESS
+                                        } else {
+                                            val err = res.exceptionOrNull()
+                                            if (err !is MobileException.CertTrustRequired && err !is MobileException.ForceUpdateRequired) {
+                                                val msg = err?.message.orEmpty().removePrefix("detail=").trim()
+                                                if (msg.isNotBlank()) {
+                                                    localStatus = msg
+                                                    localStatusTone = StatusSlotTone.ERROR
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        val res = repository.login(server, account, password, rememberPassword, autoLogin)
+                                        if (res.isFailure) {
+                                            val err = res.exceptionOrNull()
+                                            if (err !is MobileException.CertTrustRequired && err !is MobileException.ForceUpdateRequired) {
+                                                val msg = err?.message.orEmpty().removePrefix("detail=").trim()
+                                                if (msg.isNotBlank()) {
+                                                    localStatus = msg
+                                                    localStatusTone = StatusSlotTone.ERROR
+                                                }
+                                            }
+                                        }
+                                    }
+                                    busy = false
+                                }
+                            }
+                        }
+                    },
+                )
+
+                // Centered agreement bar (matches AgreementBar.vue)
+                Row(
+                    modifier = Modifier.padding(top = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    DesktopCheckbox(
+                        checked = agreedTerms,
+                        invalid = invalidField == "agreement",
+                        onCheckedChange = {
+                            agreedTerms = it
+                            if (it) clearFeedback()
+                        },
+                    )
+                    Text(
+                        text = stringResource(R.string.login_agree_prefix),
+                        color = c.textTertiary,
+                        fontSize = 12.sp,
+                    )
+                    DesktopLinkButton(
+                        text = termsTitle,
+                        fontSize = 12f,
+                        onClick = { docDialogTitle = termsTitle },
+                    )
+                    Text("·", color = c.textTertiary, fontSize = 12.sp)
+                    DesktopLinkButton(
+                        text = privacyTitle,
+                        fontSize = 12f,
+                        onClick = { docDialogTitle = privacyTitle },
+                    )
+                }
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            // Terms & Privacy Bar
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Checkbox(
-                    checked = agreedTerms,
-                    onCheckedChange = { agreedTerms = it },
-                    colors = CheckboxDefaults.colors(checkedColor = c.brand),
-                    modifier = Modifier.size(32.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = stringResource(R.string.login_agree_prefix),
-                    color = c.textTertiary,
-                    fontSize = 12.sp,
-                )
-                Text(
-                    text = termsTitle,
-                    color = c.brand,
-                    fontSize = 12.sp,
-                    modifier = Modifier.clickable { termsSheetTitle = termsTitle },
-                )
-                Text(" · ", color = c.textTertiary, fontSize = 12.sp)
-                Text(
-                    text = privacyTitle,
-                    color = c.brand,
-                    fontSize = 12.sp,
-                    modifier = Modifier.clickable { termsSheetTitle = privacyTitle },
-                )
-            }
-
+            Spacer(Modifier.weight(1f, fill = true))
             Spacer(Modifier.height(16.dp))
-            TabularMonoText(
-                text = snapshot.appVersion,
-                color = c.textDisabled,
-                style = TextStyle(fontSize = 12.sp),
-            )
-            Spacer(Modifier.height(12.dp))
+
+            // Bottom pinned monospace version footer (mirrors .login-version)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                TabularMonoText(
+                    text = snapshot.appVersion,
+                    color = c.textTertiary,
+                    style = TextStyle(fontSize = 11.sp, letterSpacing = 0.2.sp),
+                )
+            }
         }
     }
 
-    // First-connect Certificate Verification Bottom Sheet (clean Desktop CertTrustModal parity)
+    // First-connect Certificate Verification Dialog (exact CertTrustModal.vue parity)
     pendingCert?.let { challenge ->
-        CertTrustSheet(
+        CertTrustDialog(
             challenge = challenge,
             busy = busy,
             onCopy = { valStr ->
@@ -612,7 +725,8 @@ fun LoginScreen(
                             if (res.isSuccess) {
                                 registerMode = false
                                 activationCode = ""
-                                repository.showToast(regSuccessText, ToastTone.SUCCESS)
+                                localStatus = regSuccessText
+                                localStatusTone = StatusSlotTone.SUCCESS
                             }
                         } else {
                             repository.login(challenge.server, account, password, rememberPassword, autoLogin)
@@ -624,37 +738,20 @@ fun LoginScreen(
         )
     }
 
-    // Force Update Bottom Sheet
+    // Force Update Dialog
     if (forceUpdateMsg != null) {
-        ModalBottomSheet(
-            onDismissRequest = { repository.clearForceUpdateNotice() },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = c.surface,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = c.warning)
-                    Text(
-                        text = stringResource(R.string.update_title),
-                        color = c.textPrimary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Text(
-                    text = forceUpdateMsg ?: "",
-                    color = c.textSecondary,
-                    fontSize = 13.5.sp,
+        StannumDialog(
+            title = stringResource(R.string.update_title),
+            onDismiss = { repository.clearForceUpdateNotice() },
+            footer = {
+                DesktopSecondaryButton(
+                    text = stringResource(R.string.common_close),
+                    compact = true,
+                    onClick = { repository.clearForceUpdateNotice() },
                 )
-                PrimaryActionButton(
+                DesktopPrimaryButton(
                     text = stringResource(R.string.action_check_update),
-                    modifier = Modifier.fillMaxWidth(),
+                    compact = true,
                     onClick = {
                         scope.launch {
                             repository.clearForceUpdateNotice()
@@ -662,46 +759,65 @@ fun LoginScreen(
                         }
                     },
                 )
-                Spacer(Modifier.height(14.dp))
+            },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.warningBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = c.warning, modifier = Modifier.size(18.dp))
+                }
+                Text(
+                    text = forceUpdateMsg ?: "",
+                    color = c.textPrimary,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                )
             }
         }
     }
 
-    // Update Check Result Sheet (if triggered from Login force-update)
+    // Update Check Result Dialog
     updateCheck?.let { check ->
-        UpdateSheet(
+        UpdateDialog(
             check = check,
             onOpenRelease = { url -> runCatching { uriHandler.openUri(url) } },
             onDismiss = { repository.clearUpdateCheck() },
         )
     }
 
-    // Terms / Privacy Sheet
-    termsSheetTitle?.let { title ->
-        ModalBottomSheet(
-            onDismissRequest = { termsSheetTitle = null },
-            containerColor = c.surface,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(title, color = c.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = stringResource(R.string.login_doc_body),
-                    color = c.textSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
+    // Terms / Privacy Dialog
+    docDialogTitle?.let { title ->
+        StannumDialog(
+            title = title,
+            onDismiss = { docDialogTitle = null },
+            footer = {
+                DesktopPrimaryButton(
+                    text = stringResource(R.string.common_close),
+                    compact = true,
+                    onClick = { docDialogTitle = null },
                 )
-                Spacer(Modifier.height(16.dp))
-            }
+            },
+        ) {
+            Text(
+                text = stringResource(R.string.login_doc_body),
+                color = c.textSecondary,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CertTrustSheet(
+private fun CertTrustDialog(
     challenge: MobileCertChallenge,
     busy: Boolean,
     onCopy: (String) -> Unit,
@@ -709,25 +825,32 @@ private fun CertTrustSheet(
     onTrust: () -> Unit,
 ) {
     val c = LocalStannumColors.current
-    ModalBottomSheet(
-        onDismissRequest = onReject,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.cert_trust_title),
-                color = c.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
+    StannumDialog(
+        title = stringResource(R.string.cert_trust_title),
+        dismissible = !busy,
+        onDismiss = onReject,
+        maxWidth = 470.dp,
+        footer = {
+            DesktopSecondaryButton(
+                text = stringResource(R.string.cert_trust_reject),
+                enabled = !busy,
+                compact = true,
+                onClick = onReject,
             )
-
-            InsetGroupedCard {
+            DesktopPrimaryButton(
+                text = stringResource(R.string.cert_trust_confirm),
+                enabled = !busy,
+                loading = busy,
+                compact = true,
+                onClick = onTrust,
+            )
+        },
+    ) {
+        StannumCard(cornerRadius = 10.dp) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 CertMetaRow(
                     label = stringResource(R.string.label_server),
                     value = buildString {
@@ -740,63 +863,50 @@ private fun CertTrustSheet(
                 InsetDivider()
                 CertMetaRow(label = "Issuer", value = challenge.issuer)
                 InsetDivider()
-                CertMetaRow(label = stringResource(R.string.cert_validity), value = "${challenge.notBefore} → ${challenge.notAfter}")
+                CertMetaRow(
+                    label = stringResource(R.string.cert_validity),
+                    value = "${challenge.notBefore} → ${challenge.notAfter}",
+                )
                 if (challenge.sans.isNotEmpty()) {
                     InsetDivider()
                     CertMetaRow(label = "SAN", value = challenge.sans.joinToString(", "))
                 }
                 InsetDivider()
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("SPKI SHA-256", color = c.textTertiary, fontSize = 12.sp)
-                    TabularMonoText(
-                        text = challenge.spkiSha256,
-                        color = c.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontSize = 12.sp),
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = "SPKI SHA-256",
+                        color = c.textTertiary,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.padding(end = 8.dp),
                     )
-                    IconButton(
-                        onClick = { onCopy(challenge.spkiSha256) },
-                        modifier = Modifier.size(32.dp),
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
+                        TabularMonoText(
+                            text = challenge.spkiSha256,
+                            color = c.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontSize = 11.sp),
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        DesktopIconButton(
+                            icon = Icons.Outlined.ContentCopy,
                             contentDescription = stringResource(R.string.common_copy),
-                            tint = c.brand,
-                            modifier = Modifier.size(16.dp),
+                            size = 26.dp,
+                            iconSize = 14.dp,
+                            onClick = { onCopy(challenge.spkiSha256) },
                         )
                     }
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onReject,
-                    enabled = !busy,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Text(stringResource(R.string.cert_trust_reject), color = c.textSecondary)
-                }
-                PrimaryActionButton(
-                    text = stringResource(R.string.cert_trust_confirm),
-                    enabled = !busy,
-                    loading = busy,
-                    onClick = onTrust,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(14.dp))
         }
     }
 }
@@ -805,19 +915,21 @@ private fun CertTrustSheet(
 private fun CertMetaRow(label: String, value: String) {
     val c = LocalStannumColors.current
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top,
     ) {
-        Text(label, color = c.textTertiary, fontSize = 12.sp, modifier = Modifier.padding(end = 10.dp))
+        Text(
+            text = label,
+            color = c.textTertiary,
+            fontSize = 11.5.sp,
+            modifier = Modifier.padding(end = 10.dp),
+        )
         TabularMonoText(
             text = value,
             color = c.textPrimary,
-            style = TextStyle(fontSize = 12.sp),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontSize = 11.5.sp),
+            modifier = Modifier.weight(1f),
         )
     }
 }

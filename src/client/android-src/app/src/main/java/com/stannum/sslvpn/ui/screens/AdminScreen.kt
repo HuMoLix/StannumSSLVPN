@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,46 +14,42 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.ShowChart
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Timeline
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,11 +62,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -79,13 +82,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stannum.sslvpn.R
 import com.stannum.sslvpn.data.StannumRepository
+import com.stannum.sslvpn.ui.components.DesktopIconButton
+import com.stannum.sslvpn.ui.components.DesktopLinkButton
+import com.stannum.sslvpn.ui.components.DesktopPrimaryButton
+import com.stannum.sslvpn.ui.components.DesktopSecondaryButton
 import com.stannum.sslvpn.ui.components.GroupSectionLabel
+import com.stannum.sslvpn.ui.components.IconHoverTone
 import com.stannum.sslvpn.ui.components.InsetDivider
-import com.stannum.sslvpn.ui.components.InsetGroupedCard
-import com.stannum.sslvpn.ui.components.PrimaryActionButton
 import com.stannum.sslvpn.ui.components.RoleTagPill
 import com.stannum.sslvpn.ui.components.SlidingSegmentedControl
-import com.stannum.sslvpn.ui.components.StatusPill
+import com.stannum.sslvpn.ui.components.StannumCard
+import com.stannum.sslvpn.ui.components.StannumDialog
+import com.stannum.sslvpn.ui.components.StannumMetaPill
+import com.stannum.sslvpn.ui.components.StannumTagMuted
+import com.stannum.sslvpn.ui.components.StannumTextField
 import com.stannum.sslvpn.ui.components.TabularMonoText
 import com.stannum.sslvpn.ui.components.ToastTone
 import com.stannum.sslvpn.ui.theme.LocalStannumColors
@@ -97,9 +107,21 @@ import uniffi.stannum_android_ffi.MobileAdminUserDetail
 import uniffi.stannum_android_ffi.MobileAdminUserItem
 import uniffi.stannum_android_ffi.MobileBehaviorAuditResponse
 import uniffi.stannum_android_ffi.MobileTrafficAnalytics
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val INF_DAYS = 1000 * 365
 private const val INF_BYTES = 1000L * 1024L * 1024L * 1024L * 1024L
+private val CHART_RX_BLUE = Color(0xFF3B82F6)
+private val CHART_TX_GREEN = Color(0xFF10B981)
+private val CHART_AMBER = Color(0xFFF59E0B)
+
+private data class AdminNavSpec(
+    val index: Int,
+    val labelRes: Int,
+    val icon: ImageVector,
+)
 
 @Composable
 fun AdminScreen(
@@ -152,91 +174,134 @@ fun AdminScreen(
         }
     }
 
+    val navItems = remember {
+        listOf(
+            AdminNavSpec(0, R.string.admin_tab_licenses, Icons.Outlined.VpnKey),
+            AdminNavSpec(1, R.string.admin_tab_users, Icons.Outlined.People),
+            AdminNavSpec(2, R.string.admin_tab_system, Icons.Outlined.Storage),
+            AdminNavSpec(3, R.string.admin_tab_behavior, Icons.Outlined.ShowChart),
+            AdminNavSpec(4, R.string.admin_tab_audit, Icons.Outlined.Description),
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.canvas)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .background(c.canvas),
     ) {
-        // Top App Bar
-        Row(
+        // Desktop Chrome Header (#ECEEF2 / #1C1E22) matching AdminWindow.vue sidebar style
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(c.surface)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .background(c.chromeBg)
+                .statusBarsPadding(),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = c.textPrimary)
-                }
-                Text(
-                    text = stringResource(R.string.admin_title),
-                    color = c.textPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            IconButton(onClick = { scope.launch { reload(false) } }) {
-                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = c.textSecondary)
-            }
-        }
-
-        // Scrollable 5-Tab Strip
-        val tabLabels = listOf(
-            stringResource(R.string.admin_tab_licenses),
-            stringResource(R.string.admin_tab_users),
-            stringResource(R.string.admin_tab_system),
-            stringResource(R.string.admin_tab_behavior),
-            stringResource(R.string.admin_tab_audit),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(c.surface)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            tabLabels.forEachIndexed { idx, label ->
-                val active = activeTab == idx
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (active) c.brand else c.subtle)
-                        .clickable { activeTab = idx }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    DesktopIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null,
+                        tint = c.textPrimary,
+                        size = 32.dp,
+                        iconSize = 18.dp,
+                        onClick = onBack,
+                    )
                     Text(
-                        text = label,
-                        color = if (active) Color.White else c.textSecondary,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
+                        text = stringResource(R.string.admin_title),
+                        color = c.textPrimary,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.15).sp,
                     )
                 }
+                DesktopIconButton(
+                    icon = Icons.Outlined.Refresh,
+                    contentDescription = null,
+                    tint = c.textSecondary,
+                    size = 30.dp,
+                    iconSize = 16.dp,
+                    onClick = { scope.launch { reload(false) } },
+                )
             }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = c.borderSubtle)
 
-        // Content Body
+            // Horizontal Desktop .nav-btn Tab Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                navItems.forEach { item ->
+                    val active = activeTab == item.index
+                    val shape = RoundedCornerShape(8.dp)
+                    Row(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .then(
+                                if (active && !c.isDark) {
+                                    Modifier.shadow(1.dp, shape, ambientColor = Color(0x140F172A), spotColor = Color(0x100F172A))
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .clip(shape)
+                            .background(if (active) c.navActiveBg else Color.Transparent)
+                            .then(
+                                if (active) Modifier.border(0.75.dp, c.navActiveBorder, shape)
+                                else Modifier,
+                            )
+                            .clickable { activeTab = item.index }
+                            .padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null,
+                            tint = if (active) c.brand else c.textSecondary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = stringResource(item.labelRes),
+                            color = if (active) c.brand else c.textSecondary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = c.chromeDivider)
+        }
+
+        // Pane Body
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             val snap = adminSnap
             when {
                 loading && snap == null -> {
                     Box(modifier = Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = c.brand)
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = c.brand)
                     }
                 }
                 errorMsg.isNotBlank() && snap == null -> {
-                    Text(errorMsg, color = c.danger, fontSize = 13.5.sp)
+                    Text(errorMsg, color = c.danger, fontSize = 13.sp)
                 }
                 snap != null -> when (activeTab) {
                     0 -> AdminLicensesPane(
@@ -283,7 +348,7 @@ fun AdminScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminLicensesPane(
     snap: MobileAdminSnapshot,
@@ -315,25 +380,37 @@ private fun AdminLicensesPane(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // .admin-pane-header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusPill(
-                text = "${snap.licenses.count { it.status == MobileAdminLicenseStatus.UNUSED }} / ${snap.licenses.size}",
-                dotColor = c.brand,
+            Text(
+                text = stringResource(R.string.admin_tab_licenses),
+                color = c.textPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.4).sp,
             )
-            OutlinedButton(
-                onClick = { genOpen = true },
-                shape = RoundedCornerShape(10.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.size(4.dp))
-                Text(stringResource(R.string.common_generate), fontSize = 12.5.sp)
+                StannumMetaPill(
+                    text = "${snap.licenses.count { it.status == MobileAdminLicenseStatus.UNUSED }} / ${snap.licenses.size}",
+                )
+                DesktopPrimaryButton(
+                    text = stringResource(R.string.common_generate),
+                    compact = true,
+                    height = 26.dp,
+                    icon = Icons.Outlined.Add,
+                    onClick = { genOpen = true },
+                )
             }
         }
 
+        // .admin-filter-row
         SlidingSegmentedControl(
             options = listOf(
                 "all" to stringResource(R.string.common_all),
@@ -343,63 +420,108 @@ private fun AdminLicensesPane(
             ),
             selected = filter,
             onSelect = { filter = it },
-        )
-
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            placeholder = { Text(stringResource(R.string.admin_search_hint)) },
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
+            compact = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        StannumTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = stringResource(R.string.admin_search_hint),
+            compact = true,
+            leadingIcon = Icons.Outlined.Search,
+        )
 
-        InsetGroupedCard {
+        StannumCard {
             if (filtered.isEmpty()) {
-                Text(stringResource(R.string.common_empty), color = c.textTertiary, modifier = Modifier.padding(18.dp))
+                Text(
+                    text = stringResource(R.string.common_empty),
+                    color = c.textTertiary,
+                    fontSize = 12.5.sp,
+                    modifier = Modifier.padding(20.dp),
+                )
             } else {
                 filtered.forEachIndexed { idx, lic ->
                     if (idx > 0) InsetDivider()
-                    val dotColor = when (lic.status) {
-                        MobileAdminLicenseStatus.UNUSED -> c.successDot
-                        MobileAdminLicenseStatus.USED -> c.brand
-                        MobileAdminLicenseStatus.REVOKED -> c.danger
+                    val (dotColor, haloColor) = when (lic.status) {
+                        MobileAdminLicenseStatus.UNUSED -> c.successDot to c.successHalo
+                        MobileAdminLicenseStatus.USED -> c.textDisabled to Color.Transparent
+                        MobileAdminLicenseStatus.REVOKED -> c.danger to c.dangerBg
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-                                TabularMonoText(lic.code, color = c.textPrimary, style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium))
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(haloColor),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor),
+                                    )
+                                }
                                 TabularMonoText(
-                                    text = buildString {
-                                        append(if (lic.unlimitedDuration) "∞ 9999y" else "${lic.durationDays}d")
-                                        append(" · ")
-                                        append(if (lic.unlimitedTraffic) "∞ 9999 TB" else "${lic.quotaGb} GB")
-                                        if (!lic.usedBy.isNullOrBlank()) append(" · ${lic.usedBy}")
-                                    },
-                                    color = c.textTertiary,
-                                    style = TextStyle(fontSize = 12.sp),
+                                    text = lic.code,
+                                    color = c.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
                                 )
                             }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(start = 22.dp),
+                            ) {
+                                if (lic.unlimitedDuration) {
+                                    Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(13.dp))
+                                    TabularMonoText("9999y", color = c.textTertiary, style = TextStyle(fontSize = 11.5.sp))
+                                } else {
+                                    TabularMonoText("${lic.durationDays}d", color = c.textTertiary, style = TextStyle(fontSize = 11.5.sp))
+                                }
+                                Text("·", color = c.textTertiary, fontSize = 11.5.sp)
+                                if (lic.unlimitedTraffic) {
+                                    Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(13.dp))
+                                    TabularMonoText("9999 TB", color = c.textTertiary, style = TextStyle(fontSize = 11.5.sp))
+                                } else {
+                                    TabularMonoText("${lic.quotaGb} GB", color = c.textTertiary, style = TextStyle(fontSize = 11.5.sp))
+                                }
+                                if (!lic.usedBy.isNullOrBlank()) {
+                                    Text("· ${lic.usedBy}", color = c.textTertiary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
-                        Row {
-                            IconButton(
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            DesktopIconButton(
+                                icon = Icons.Outlined.ContentCopy,
+                                contentDescription = stringResource(R.string.common_copy),
                                 onClick = {
                                     clipboard.setText(AnnotatedString(lic.code))
                                     repository.showToast(copiedToast, ToastTone.SUCCESS)
                                 },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(16.dp))
-                            }
+                            )
                             if (lic.status == MobileAdminLicenseStatus.UNUSED) {
-                                IconButton(
+                                DesktopIconButton(
+                                    icon = Icons.Outlined.Block,
+                                    contentDescription = null,
+                                    tint = c.warning,
+                                    hoverTone = IconHoverTone.WARNING,
                                     enabled = !busy,
                                     onClick = {
                                         setBusy(true)
@@ -408,13 +530,14 @@ private fun AdminLicensesPane(
                                             setBusy(false)
                                         }
                                     },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(Icons.Rounded.Block, contentDescription = null, tint = c.warning, modifier = Modifier.size(16.dp))
-                                }
+                                )
                             }
                             if (lic.status != MobileAdminLicenseStatus.USED) {
-                                IconButton(
+                                DesktopIconButton(
+                                    icon = Icons.Outlined.Delete,
+                                    contentDescription = null,
+                                    tint = c.danger,
+                                    hoverTone = IconHoverTone.DANGER,
                                     enabled = !busy,
                                     onClick = {
                                         setBusy(true)
@@ -423,10 +546,7 @@ private fun AdminLicensesPane(
                                             setBusy(false)
                                         }
                                     },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = c.danger, modifier = Modifier.size(16.dp))
-                                }
+                                )
                             }
                         }
                     }
@@ -442,69 +562,22 @@ private fun AdminLicensesPane(
         var infDays by remember { mutableStateOf(false) }
         var infTraffic by remember { mutableStateOf(false) }
 
-        ModalBottomSheet(
-            onDismissRequest = { genOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = c.surface,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(stringResource(R.string.admin_gen_title), color = c.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(
-                    value = countText,
-                    onValueChange = { countText = it.filter(Char::isDigit) },
-                    label = { Text(stringResource(R.string.admin_gen_count)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+        StannumDialog(
+            title = stringResource(R.string.admin_gen_title),
+            dismissible = !busy,
+            onDismiss = { genOpen = false },
+            footer = {
+                DesktopSecondaryButton(
+                    text = stringResource(R.string.common_cancel),
+                    enabled = !busy,
+                    compact = true,
+                    onClick = { genOpen = false },
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("7", "30", "90", "365").forEach { preset ->
-                        PresetChip("${preset}d", !infDays && daysText == preset) {
-                            infDays = false
-                            daysText = preset
-                        }
-                    }
-                    PresetChip(stringResource(R.string.admin_unlimited_duration), infDays) {
-                        infDays = !infDays
-                    }
-                }
-                if (!infDays) {
-                    OutlinedTextField(
-                        value = daysText,
-                        onValueChange = { daysText = it.filter(Char::isDigit) },
-                        label = { Text(stringResource(R.string.admin_gen_duration)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("50", "200", "500", "1024").forEach { preset ->
-                        val lbl = if (preset == "1024") "1 TB" else "$preset GB"
-                        PresetChip(lbl, !infTraffic && quotaText == preset) {
-                            infTraffic = false
-                            quotaText = preset
-                        }
-                    }
-                    PresetChip(stringResource(R.string.admin_unlimited_traffic), infTraffic) {
-                        infTraffic = !infTraffic
-                    }
-                }
-                if (!infTraffic) {
-                    OutlinedTextField(
-                        value = quotaText,
-                        onValueChange = { quotaText = it.filter(Char::isDigit) },
-                        label = { Text(stringResource(R.string.admin_gen_quota)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                PrimaryActionButton(
+                DesktopPrimaryButton(
                     text = stringResource(R.string.common_generate),
                     loading = busy,
                     enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
+                    compact = true,
                     onClick = {
                         val cnt = (countText.toIntOrNull() ?: 1).coerceIn(1, 20).toUInt()
                         val d = if (infDays) 0u else (daysText.toIntOrNull() ?: 30).coerceIn(1, 3650).toUInt()
@@ -517,13 +590,96 @@ private fun AdminLicensesPane(
                         }
                     },
                 )
-                Spacer(Modifier.height(14.dp))
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.admin_gen_count), color = c.textSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("1", "5", "10").forEach { preset ->
+                            PresetChip(preset, countText == preset) { countText = preset }
+                        }
+                    }
+                }
+                StannumTextField(
+                    value = countText,
+                    onValueChange = { countText = it.filter(Char::isDigit) },
+                    compact = true,
+                    mono = true,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.admin_gen_duration), color = c.textSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("7", "30", "90", "365").forEach { preset ->
+                        PresetChip("${preset}d", !infDays && daysText == preset) {
+                            infDays = false
+                            daysText = preset
+                        }
+                    }
+                    PresetChip(stringResource(R.string.admin_unlimited_duration), infDays) { infDays = !infDays }
+                }
+                if (infDays) {
+                    ReadonlyUnlimitedPill("9999 Years")
+                } else {
+                    StannumTextField(
+                        value = daysText,
+                        onValueChange = { daysText = it.filter(Char::isDigit) },
+                        compact = true,
+                        mono = true,
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.admin_gen_quota), color = c.textSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("50", "200", "500", "1024").forEach { preset ->
+                        val lbl = if (preset == "1024") "1 TB" else "$preset GB"
+                        PresetChip(lbl, !infTraffic && quotaText == preset) {
+                            infTraffic = false
+                            quotaText = preset
+                        }
+                    }
+                    PresetChip(stringResource(R.string.admin_unlimited_traffic), infTraffic) { infTraffic = !infTraffic }
+                }
+                if (infTraffic) {
+                    ReadonlyUnlimitedPill("9999 TB")
+                } else {
+                    StannumTextField(
+                        value = quotaText,
+                        onValueChange = { quotaText = it.filter(Char::isDigit) },
+                        compact = true,
+                        mono = true,
+                    )
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReadonlyUnlimitedPill(label: String) {
+    val c = LocalStannumColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(c.canvas)
+            .border(1.dp, c.borderSubtle, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(15.dp))
+        TabularMonoText(label, color = c.textSecondary, style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium))
+    }
+}
+
 @Composable
 private fun AdminUsersPane(
     snap: MobileAdminSnapshot,
@@ -553,10 +709,23 @@ private fun AdminUsersPane(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatusPill(
-            text = "${snap.users.count { it.online }} / ${snap.users.size}",
-            dotColor = c.successDot,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.admin_tab_users),
+                color = c.textPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.4).sp,
+            )
+            StannumMetaPill(
+                text = "${snap.users.count { it.online }} / ${snap.users.size}",
+                dotColor = c.successDot,
+            )
+        }
         SlidingSegmentedControl(
             options = listOf(
                 "all" to stringResource(R.string.common_all),
@@ -565,38 +734,59 @@ private fun AdminUsersPane(
             ),
             selected = filter,
             onSelect = { filter = it },
-        )
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            placeholder = { Text(stringResource(R.string.admin_search_hint)) },
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
+            compact = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        StannumTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = stringResource(R.string.admin_search_hint),
+            compact = true,
+            leadingIcon = Icons.Outlined.Search,
+        )
 
-        InsetGroupedCard {
+        StannumCard {
             if (filtered.isEmpty()) {
-                Text(stringResource(R.string.common_empty), color = c.textTertiary, modifier = Modifier.padding(18.dp))
+                Text(
+                    text = stringResource(R.string.common_empty),
+                    color = c.textTertiary,
+                    fontSize = 12.5.sp,
+                    modifier = Modifier.padding(20.dp),
+                )
             } else {
                 filtered.forEachIndexed { idx, u ->
                     if (idx > 0) InsetDivider()
                     val canEdit = isSuper || (u.role != "超级管理员" && u.role != "管理员")
                     val canBan = u.username != snap.operator && u.role != "超级管理员" && (isSuper || u.role != "管理员")
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
                                         .background(if (u.banned) c.danger else if (u.online) c.successDot else c.textDisabled),
                                 )
-                                Text(u.username, color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = u.username,
+                                    color = c.textPrimary,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 RoleTagPill(u.role)
                             }
                             TabularMonoText(
@@ -610,46 +800,52 @@ private fun AdminUsersPane(
                                     append(" · ${u.boundDeviceCount}/${if (u.maxDeviceCount == 0u) "∞" else u.maxDeviceCount}")
                                 },
                                 color = c.textTertiary,
-                                style = TextStyle(fontSize = 12.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(fontSize = 11.5.sp),
                             )
                         }
-                        Row {
-                            IconButton(onClick = { onInspectBehavior(u.username) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Rounded.Timeline, contentDescription = null, tint = c.brand, modifier = Modifier.size(16.dp))
-                            }
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            DesktopIconButton(
+                                icon = Icons.Outlined.ShowChart,
+                                contentDescription = null,
+                                tint = c.brand,
+                                onClick = { onInspectBehavior(u.username) },
+                            )
                             if (canEdit) {
-                                IconButton(onClick = { editingUser = u }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
-                                }
+                                DesktopIconButton(
+                                    icon = Icons.Outlined.Edit,
+                                    contentDescription = null,
+                                    tint = c.textSecondary,
+                                    enabled = !busy,
+                                    onClick = { editingUser = u },
+                                )
                             }
                             if (u.online && (isSuper || u.role != "超级管理员")) {
-                                IconButton(
+                                DesktopIconButton(
+                                    icon = Icons.Outlined.PowerSettingsNew,
+                                    contentDescription = null,
+                                    tint = c.warning,
+                                    hoverTone = IconHoverTone.WARNING,
                                     enabled = !busy,
                                     onClick = {
                                         setBusy(true)
                                         scope.launch { repository.adminKickUser(u.username); setBusy(false) }
                                     },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, tint = c.warning, modifier = Modifier.size(16.dp))
-                                }
+                                )
                             }
                             if (canBan) {
-                                IconButton(
+                                DesktopIconButton(
+                                    icon = if (u.banned) Icons.Outlined.CheckCircle else Icons.Outlined.Block,
+                                    contentDescription = null,
+                                    tint = if (u.banned) c.success else c.danger,
+                                    hoverTone = if (u.banned) IconHoverTone.SUCCESS else IconHoverTone.DANGER,
                                     enabled = !busy,
                                     onClick = {
                                         setBusy(true)
                                         scope.launch { repository.adminToggleUserStatus(u.username); setBusy(false) }
                                     },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (u.banned) Icons.Rounded.CheckCircle else Icons.Rounded.Block,
-                                        contentDescription = null,
-                                        tint = if (u.banned) c.success else c.danger,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
+                                )
                             }
                         }
                     }
@@ -659,7 +855,7 @@ private fun AdminUsersPane(
     }
 
     editingUser?.let { target ->
-        AdminEditUserSheet(
+        AdminEditUserDialog(
             user = target,
             operatorRole = snap.operatorRole,
             repository = repository,
@@ -668,9 +864,9 @@ private fun AdminUsersPane(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AdminEditUserSheet(
+private fun AdminEditUserDialog(
     user: MobileAdminUserItem,
     operatorRole: String,
     repository: StannumRepository,
@@ -701,251 +897,274 @@ private fun AdminEditUserSheet(
         repository.adminGetUserDetail(user.username).onSuccess { detail = it }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 560.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(user.username, color = c.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            SlidingSegmentedControl(
-                options = listOf(
-                    0 to stringResource(R.string.admin_edit_basic),
-                    1 to stringResource(R.string.admin_edit_licenses),
-                    2 to stringResource(R.string.admin_edit_devices),
-                    3 to stringResource(R.string.admin_edit_reset),
-                ),
-                selected = subTab,
-                onSelect = { subTab = it },
+    StannumDialog(
+        title = user.username,
+        dismissible = !busy,
+        onDismiss = onDismiss,
+        maxWidth = 480.dp,
+        footer = {
+            DesktopSecondaryButton(
+                text = stringResource(R.string.common_close),
+                enabled = !busy,
+                compact = true,
+                onClick = onDismiss,
             )
-
-            when (subTab) {
-                0 -> {
-                    if (!isTargetSuper) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val roles = if (operatorRole == "超级管理员") {
-                                listOf("管理员", "VIP", "普通用户", "封禁")
-                            } else {
-                                listOf("VIP", "普通用户", "封禁")
-                            }
-                            roles.forEach { r ->
-                                PresetChip(r, role == r) { role = r }
-                            }
+            if (subTab == 0) {
+                DesktopPrimaryButton(
+                    text = stringResource(R.string.common_save),
+                    loading = busy,
+                    enabled = !busy,
+                    compact = true,
+                    onClick = {
+                        val speedOverride = when (speedMode) {
+                            "unlimited" -> 0
+                            "custom" -> (customSpeedText.toIntOrNull() ?: 10).coerceAtLeast(1)
+                            else -> -1
                         }
-                        OutlinedTextField(
+                        busy = true
+                        scope.launch {
+                            val res = repository.adminEditUser(
+                                username = user.username,
+                                role = role,
+                                daysRemaining = if (isTargetSuper) null else daysText.toIntOrNull(),
+                                newPassword = newPwd.ifBlank { null },
+                                speedLimitOverrideMbs = speedOverride,
+                            )
+                            busy = false
+                            if (res.isSuccess) onDismiss()
+                        }
+                    },
+                )
+            }
+        },
+    ) {
+        SlidingSegmentedControl(
+            options = listOf(
+                0 to stringResource(R.string.admin_edit_basic),
+                1 to stringResource(R.string.admin_edit_licenses),
+                2 to stringResource(R.string.admin_edit_devices),
+                3 to stringResource(R.string.admin_edit_reset),
+            ),
+            selected = subTab,
+            onSelect = { subTab = it },
+            compact = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        when (subTab) {
+            0 -> {
+                if (!isTargetSuper) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        val roles = if (operatorRole == "超级管理员") {
+                            listOf("管理员", "VIP", "普通用户", "封禁")
+                        } else {
+                            listOf("VIP", "普通用户", "封禁")
+                        }
+                        roles.forEach { r ->
+                            PresetChip(r, role == r) { role = r }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(stringResource(R.string.admin_gen_duration), color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        StannumTextField(
                             value = daysText,
                             onValueChange = { daysText = it.filter { ch -> ch.isDigit() || ch == '-' } },
-                            label = { Text(stringResource(R.string.admin_gen_duration)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            compact = true,
+                            mono = true,
                         )
                     }
-                    SlidingSegmentedControl(
-                        options = listOf(
-                            "default" to stringResource(R.string.admin_speed_default),
-                            "unlimited" to stringResource(R.string.common_unlimited),
-                            "custom" to stringResource(R.string.admin_speed_custom),
-                        ),
-                        selected = speedMode,
-                        onSelect = { speedMode = it },
+                }
+                SlidingSegmentedControl(
+                    options = listOf(
+                        "default" to stringResource(R.string.admin_speed_default),
+                        "unlimited" to stringResource(R.string.common_unlimited),
+                        "custom" to stringResource(R.string.admin_speed_custom),
+                    ),
+                    selected = speedMode,
+                    onSelect = { speedMode = it },
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (speedMode == "custom") {
+                    StannumTextField(
+                        value = customSpeedText,
+                        onValueChange = { customSpeedText = it.filter(Char::isDigit) },
+                        placeholder = "MB/s",
+                        compact = true,
+                        mono = true,
                     )
-                    if (speedMode == "custom") {
-                        OutlinedTextField(
-                            value = customSpeedText,
-                            onValueChange = { customSpeedText = it.filter(Char::isDigit) },
-                            label = { Text("MB/s") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    OutlinedTextField(
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(stringResource(R.string.pwd_new), color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    StannumTextField(
                         value = newPwd,
                         onValueChange = { newPwd = it },
-                        label = { Text(stringResource(R.string.pwd_new)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = stringResource(R.string.pwd_new),
+                        compact = true,
                     )
-                    PrimaryActionButton(
-                        text = stringResource(R.string.common_save),
-                        loading = busy,
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            val speedOverride = when (speedMode) {
-                                "unlimited" -> 0
-                                "custom" -> (customSpeedText.toIntOrNull() ?: 10).coerceAtLeast(1)
-                                else -> -1
+                }
+            }
+            1 -> {
+                val list = detail?.licenses ?: emptyList()
+                if (list.isEmpty()) {
+                    Text(stringResource(R.string.common_empty), color = c.textTertiary, fontSize = 12.5.sp, modifier = Modifier.padding(vertical = 10.dp))
+                } else {
+                    StannumCard(cornerRadius = 10.dp) {
+                        list.forEachIndexed { idx, lic ->
+                            if (idx > 0) InsetDivider()
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    TabularMonoText(lic.code, color = c.textPrimary, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium))
+                                    TabularMonoText(
+                                        "${if (lic.unlimitedDuration) "9999y" else "${lic.durationDays}d"} · ${if (lic.unlimitedTraffic) "9999 TB" else "${lic.quotaGb} GB"}",
+                                        color = c.textTertiary,
+                                        style = TextStyle(fontSize = 11.5.sp),
+                                    )
+                                }
+                                if (lic.status == MobileAdminLicenseStatus.USED && !isTargetSuper) {
+                                    DesktopLinkButton(
+                                        text = stringResource(R.string.admin_revoke_btn),
+                                        enabled = !busy,
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                repository.adminRevokeUserLicense(user.username, lic.code)
+                                                repository.adminGetUserDetail(user.username).onSuccess { detail = it }
+                                                busy = false
+                                            }
+                                        },
+                                    )
+                                }
                             }
-                            setBusy(true)
+                        }
+                    }
+                }
+            }
+            2 -> {
+                val list = detail?.devices ?: emptyList()
+                if (list.isEmpty()) {
+                    Text(stringResource(R.string.common_empty), color = c.textTertiary, fontSize = 12.5.sp, modifier = Modifier.padding(vertical = 10.dp))
+                } else {
+                    StannumCard(cornerRadius = 10.dp) {
+                        list.forEachIndexed { idx, dev ->
+                            if (idx > 0) InsetDivider()
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(dev.deviceName, color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                    TabularMonoText(
+                                        "${dev.loginIp.ifBlank { "-" }} · ${dev.deviceHash.take(12)}",
+                                        color = c.textTertiary,
+                                        style = TextStyle(fontSize = 11.5.sp),
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    DesktopIconButton(
+                                        icon = if (dev.isBanned) Icons.Outlined.CheckCircle else Icons.Outlined.Block,
+                                        contentDescription = null,
+                                        tint = if (dev.isBanned) c.success else c.warning,
+                                        hoverTone = if (dev.isBanned) IconHoverTone.SUCCESS else IconHoverTone.WARNING,
+                                        enabled = !busy,
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                repository.adminToggleUserDeviceBan(user.username, dev.deviceHash)
+                                                repository.adminGetUserDetail(user.username).onSuccess { detail = it }
+                                                busy = false
+                                            }
+                                        },
+                                    )
+                                    DesktopIconButton(
+                                        icon = Icons.Outlined.Delete,
+                                        contentDescription = null,
+                                        tint = c.danger,
+                                        hoverTone = IconHoverTone.DANGER,
+                                        enabled = !busy,
+                                        onClick = {
+                                            busy = true
+                                            scope.launch {
+                                                repository.adminRemoveUserDevice(user.username, dev.deviceHash)
+                                                repository.adminGetUserDetail(user.username).onSuccess { detail = it }
+                                                busy = false
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else -> {
+                StannumCard(cornerRadius = 10.dp) {
+                    ResetActionRow(
+                        label = stringResource(R.string.admin_reset_traffic),
+                        enabled = !busy,
+                        onReset = {
+                            busy = true
                             scope.launch {
-                                val res = repository.adminEditUser(
-                                    username = user.username,
-                                    role = role,
-                                    daysRemaining = if (isTargetSuper) null else daysText.toIntOrNull(),
-                                    newPassword = newPwd.ifBlank { null },
-                                    speedLimitOverrideMbs = speedOverride,
-                                )
-                                setBusy(false)
-                                if (res.isSuccess) onDismiss()
+                                repository.adminResetUser(user.username, true, false, false)
+                                busy = false
+                            }
+                        },
+                    )
+                    InsetDivider()
+                    ResetActionRow(
+                        label = stringResource(R.string.admin_reset_duration),
+                        enabled = !busy,
+                        onReset = {
+                            busy = true
+                            scope.launch {
+                                repository.adminResetUser(user.username, false, true, false)
+                                busy = false
+                            }
+                        },
+                    )
+                    InsetDivider()
+                    ResetActionRow(
+                        label = stringResource(R.string.admin_reset_devices),
+                        enabled = !busy,
+                        onReset = {
+                            busy = true
+                            scope.launch {
+                                repository.adminResetUser(user.username, false, false, true)
+                                busy = false
                             }
                         },
                     )
                 }
-                1 -> {
-                    val list = detail?.licenses ?: emptyList()
-                    if (list.isEmpty()) {
-                        Text(stringResource(R.string.common_empty), color = c.textTertiary, modifier = Modifier.padding(12.dp))
-                    } else {
-                        InsetGroupedCard {
-                            list.forEachIndexed { idx, lic ->
-                                if (idx > 0) InsetDivider()
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        TabularMonoText(lic.code, color = c.textPrimary, style = TextStyle(fontSize = 12.sp))
-                                        TabularMonoText(
-                                            "${if (lic.unlimitedDuration) "9999y" else "${lic.durationDays}d"} · ${if (lic.unlimitedTraffic) "9999 TB" else "${lic.quotaGb} GB"}",
-                                            color = c.textTertiary,
-                                            style = TextStyle(fontSize = 12.sp),
-                                        )
-                                    }
-                                    if (lic.status == MobileAdminLicenseStatus.USED && !isTargetSuper) {
-                                        TextButton(
-                                            enabled = !busy,
-                                            onClick = {
-                                                setBusy(true)
-                                                scope.launch {
-                                                    repository.adminRevokeUserLicense(user.username, lic.code)
-                                                    repository.adminGetUserDetail(user.username).onSuccess { detail = it }
-                                                    setBusy(false)
-                                                }
-                                            },
-                                        ) {
-                                            Text(stringResource(R.string.admin_revoke_btn), color = c.danger, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                2 -> {
-                    val list = detail?.devices ?: emptyList()
-                    if (list.isEmpty()) {
-                        Text(stringResource(R.string.common_empty), color = c.textTertiary, modifier = Modifier.padding(12.dp))
-                    } else {
-                        InsetGroupedCard {
-                            list.forEachIndexed { idx, dev ->
-                                if (idx > 0) InsetDivider()
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(dev.deviceName, color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                        TabularMonoText(
-                                            "${dev.loginIp.ifBlank { "-" }} · ${dev.deviceHash.take(12)}",
-                                            color = c.textTertiary,
-                                            style = TextStyle(fontSize = 12.sp),
-                                        )
-                                    }
-                                    Row {
-                                        IconButton(
-                                            enabled = !busy,
-                                            onClick = {
-                                                setBusy(true)
-                                                scope.launch {
-                                                    repository.adminToggleUserDeviceBan(user.username, dev.deviceHash)
-                                                    repository.adminGetUserDetail(user.username).onSuccess { detail = it }
-                                                    setBusy(false)
-                                                }
-                                            },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = if (dev.isBanned) Icons.Rounded.CheckCircle else Icons.Rounded.Block,
-                                                contentDescription = null,
-                                                tint = if (dev.isBanned) c.success else c.warning,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                        IconButton(
-                                            enabled = !busy,
-                                            onClick = {
-                                                setBusy(true)
-                                                scope.launch {
-                                                    repository.adminRemoveUserDevice(user.username, dev.deviceHash)
-                                                    repository.adminGetUserDetail(user.username).onSuccess { detail = it }
-                                                    setBusy(false)
-                                                }
-                                            },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = c.danger, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                else -> {
-                    InsetGroupedCard {
-                        ResetRow(
-                            label = stringResource(R.string.admin_reset_traffic),
-                            enabled = !busy,
-                            onReset = {
-                                setBusy(true)
-                                scope.launch {
-                                    repository.adminResetUser(user.username, true, false, false)
-                                    setBusy(false)
-                                }
-                            },
-                        )
-                        InsetDivider()
-                        ResetRow(
-                            label = stringResource(R.string.admin_reset_duration),
-                            enabled = !busy,
-                            onReset = {
-                                setBusy(true)
-                                scope.launch {
-                                    repository.adminResetUser(user.username, false, true, false)
-                                    setBusy(false)
-                                }
-                            },
-                        )
-                        InsetDivider()
-                        ResetRow(
-                            label = stringResource(R.string.admin_reset_devices),
-                            enabled = !busy,
-                            onReset = {
-                                setBusy(true)
-                                scope.launch {
-                                    repository.adminResetUser(user.username, false, false, true)
-                                    setBusy(false)
-                                }
-                            },
-                        )
-                    }
-                }
             }
-            Spacer(Modifier.height(14.dp))
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ResetActionRow(label: String, enabled: Boolean, onReset: () -> Unit) {
+    val c = LocalStannumColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        DesktopSecondaryButton(
+            text = stringResource(R.string.admin_reset_btn),
+            enabled = enabled,
+            compact = true,
+            height = 28.dp,
+            onClick = onReset,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminSystemPane(
     snap: MobileAdminSnapshot,
@@ -960,10 +1179,33 @@ private fun AdminSystemPane(
 ) {
     val c = LocalStannumColors.current
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val copiedToast = stringResource(R.string.toast_copied)
     var dnsOpen by remember { mutableStateOf(false) }
     val sys = snap.system
+    val bannedCount = snap.users.count { it.role == "封禁" }
+    val unusedLicCount = snap.licenses.count { it.status == MobileAdminLicenseStatus.UNUSED }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // .admin-pane-header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.admin_tab_system),
+                color = c.textPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.4).sp,
+            )
+            StannumMetaPill(
+                text = stringResource(R.string.admin_sys_healthy),
+                dotColor = c.successDot,
+            )
+        }
+
         // Auto-Refresh Selector
         SlidingSegmentedControl(
             options = listOf(
@@ -974,90 +1216,197 @@ private fun AdminSystemPane(
             ),
             selected = refreshSec,
             onSelect = onRefreshSecChange,
+            compact = true,
+            modifier = Modifier.fillMaxWidth(),
         )
 
-        // KPI Trio
+        // Desktop 3-Column KPI Grid (.admin-kpi-grid)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KpiCard(stringResource(R.string.admin_sys_tunnels), sys.onlineTunnels.toString(), Modifier.weight(1f))
-            KpiCard(stringResource(R.string.admin_sys_users), snap.users.size.toString(), Modifier.weight(1f))
-            KpiCard(
-                stringResource(R.string.admin_sys_licenses),
-                snap.licenses.count { it.status == MobileAdminLicenseStatus.UNUSED }.toString(),
-                Modifier.weight(1f),
+            AdminKpiCard(
+                label = stringResource(R.string.admin_sys_tunnels),
+                value = sys.onlineTunnels.toString(),
+                sub = stringResource(R.string.admin_sys_peak, sys.peakTunnels.toInt()),
+                modifier = Modifier.weight(1f),
+            )
+            AdminKpiCard(
+                label = stringResource(R.string.admin_sys_users),
+                value = snap.users.size.toString(),
+                sub = stringResource(R.string.admin_sys_banned, bannedCount),
+                modifier = Modifier.weight(1f),
+            )
+            AdminKpiCard(
+                label = stringResource(R.string.admin_sys_licenses),
+                value = unusedLicCount.toString(),
+                sub = stringResource(R.string.admin_sys_issued, snap.licenses.size),
+                modifier = Modifier.weight(1f),
             )
         }
 
-        // System Probe Metrics Card
-        InsetGroupedCard {
-            AdminKvRow(stringResource(R.string.label_server), sys.gatewayHost)
+        // System Info Card (.conn-info-card)
+        StannumCard {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(44.dp).padding(start = 18.dp, end = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.label_server), color = c.textSecondary, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TabularMonoText(sys.gatewayHost, color = c.textPrimary, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                    DesktopIconButton(
+                        icon = Icons.Outlined.ContentCopy,
+                        contentDescription = stringResource(R.string.common_copy),
+                        size = 26.dp,
+                        iconSize = 14.dp,
+                        onClick = {
+                            clipboard.setText(AnnotatedString(sys.gatewayHost))
+                            repository.showToast(copiedToast, ToastTone.SUCCESS)
+                        },
+                    )
+                }
+            }
             InsetDivider()
             AdminKvRow(stringResource(R.string.label_protocol), sys.protocol)
             InsetDivider()
             AdminKvRow(stringResource(R.string.admin_sys_uptime), formatDuration(sys.uptimeSecs))
             InsetDivider()
-            AdminKvRow(stringResource(R.string.admin_sys_cpu), "${"%.1f".format(sys.cpuUsagePct)}%")
-            InsetDivider()
-            AdminKvRow(stringResource(R.string.admin_sys_ram), "${sys.memoryUsedMb} / ${sys.memoryTotalMb} MB")
+            AdminKvRow(
+                stringResource(R.string.admin_sys_resources),
+                "CPU ${"%.1f".format(sys.cpuUsagePct)}% · ${sys.memoryUsedMb}/${sys.memoryTotalMb} MB",
+            )
             InsetDivider()
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { dnsOpen = true }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp).padding(start = 18.dp, end = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.admin_sys_dns), color = c.textSecondary, fontSize = 13.5.sp)
-                TabularMonoText(
-                    text = sys.dnsServers.joinToString(", ").ifBlank { "—" },
-                    color = c.brand,
-                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                Text(stringResource(R.string.admin_sys_dns), color = c.textSecondary, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TabularMonoText(
+                        text = sys.dnsServers.joinToString(", ").ifBlank { "-" },
+                        color = c.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                    )
+                    DesktopIconButton(
+                        icon = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        enabled = !busy,
+                        size = 26.dp,
+                        iconSize = 14.dp,
+                        onClick = { dnsOpen = true },
+                    )
+                }
+            }
+        }
+
+        // Desktop 2-Column .admin-traffic-card
+        StannumCard {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TelemetryBlock(
+                    title = stringResource(R.string.admin_sys_throughput),
+                    upParts = formatRateParts(sys.totalUpKbps),
+                    downParts = formatRateParts(sys.totalDownKbps),
+                    modifier = Modifier.weight(1f),
+                )
+                VerticalDivider(
+                    modifier = Modifier.height(60.dp).padding(horizontal = 14.dp),
+                    thickness = 1.dp,
+                    color = c.rowDivider,
+                )
+                TelemetryBlock(
+                    title = stringResource(R.string.admin_sys_today_total),
+                    upParts = formatSignedParts(sys.todayUpBytes.toLong()),
+                    downParts = formatSignedParts(sys.todayDownBytes.toLong()),
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
 
-        // Traffic Trend Line Chart Card
-        InsetGroupedCard {
+        // Enhanced Traffic Chart Card (1:1 AdminTrafficChart.vue)
+        StannumCard {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(stringResource(R.string.admin_sys_traffic_trend), color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.admin_sys_traffic_trend),
+                        color = c.textPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    if (analytics != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(CHART_RX_BLUE))
+                            TabularMonoText(
+                                text = formatSignedBytes(analytics.totalRxBytes.toLong()),
+                                color = c.textSecondary,
+                                style = TextStyle(fontSize = 11.sp),
+                            )
+                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(CHART_TX_GREEN))
+                            TabularMonoText(
+                                text = formatSignedBytes(analytics.totalTxBytes.toLong()),
+                                color = c.textSecondary,
+                                style = TextStyle(fontSize = 11.sp),
+                            )
+                        }
+                    }
+                }
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("1m", "15m", "1h", "24h", "7d", "30d", "1y").forEach { r ->
                         PresetChip(r, trafficRange == r) { onRangeChange(r) }
                     }
                 }
-                TrafficLineChart(
+
+                TrafficAreaLineChart(
                     analytics = analytics,
-                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                    range = trafficRange,
+                    modifier = Modifier.fillMaxWidth().height(148.dp),
                 )
+
                 if (analytics != null && analytics.topClients.isNotEmpty()) {
-                    HorizontalDivider(thickness = 0.5.dp, color = c.rowDivider)
-                    Text(stringResource(R.string.admin_sys_top_clients), color = c.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    HorizontalDivider(thickness = 1.dp, color = c.rowDivider)
+                    GroupSectionLabel(stringResource(R.string.admin_sys_top_clients))
                     analytics.topClients.take(5).forEach { client ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(client.username, color = c.textPrimary, fontSize = 12.5.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(client.username, color = c.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    if (client.deviceName.isNotBlank()) {
+                                        Text("· ${client.deviceName}", color = c.textTertiary, fontSize = 11.5.sp)
+                                    }
+                                }
                                 TabularMonoText(
-                                    "${formatSignedBytes(client.totalBytes.toLong())} · ${"%.1f".format(client.sharePct)}%",
-                                    color = c.textTertiary,
-                                    style = TextStyle(fontSize = 12.sp),
+                                    "${formatSignedBytes(client.totalBytes.toLong())} (${"%.1f".format(client.sharePct)}%)",
+                                    color = c.textSecondary,
+                                    style = TextStyle(fontSize = 11.5.sp),
                                 )
                             }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(5.dp)
+                                    .height(4.dp)
                                     .clip(CircleShape)
                                     .background(c.subtle),
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth((client.sharePct / 100.0).toFloat().coerceIn(0.02f, 1f))
-                                        .height(5.dp)
+                                        .height(4.dp)
                                         .clip(CircleShape)
-                                        .background(c.brand),
+                                        .background(CHART_RX_BLUE),
                                 )
                             }
                         }
@@ -1070,59 +1419,23 @@ private fun AdminSystemPane(
     if (dnsOpen) {
         var draft by remember { mutableStateOf("") }
         var items by remember { mutableStateOf(sys.dnsServers) }
-        ModalBottomSheet(
-            onDismissRequest = { dnsOpen = false },
-            containerColor = c.surface,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(stringResource(R.string.admin_sys_dns), color = c.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        placeholder = { Text("1.1.1.1") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedButton(
-                        enabled = items.size < 4,
-                        onClick = {
-                            val ip = draft.trim()
-                            if (ip.isNotEmpty() && ip !in items) {
-                                items = items + ip
-                                draft = ""
-                            }
-                        },
-                    ) {
-                        Text(stringResource(R.string.common_add))
-                    }
-                }
-                InsetGroupedCard {
-                    items.forEachIndexed { idx, ip ->
-                        if (idx > 0) InsetDivider()
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TabularMonoText(ip, color = c.textPrimary, style = TextStyle(fontSize = 13.sp))
-                            IconButton(
-                                onClick = { items = items.filterIndexed { i, _ -> i != idx } },
-                                modifier = Modifier.size(30.dp),
-                            ) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = c.danger, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                }
-                PrimaryActionButton(
+        StannumDialog(
+            title = stringResource(R.string.admin_sys_dns),
+            dismissible = !busy,
+            onDismiss = { dnsOpen = false },
+            maxWidth = 380.dp,
+            footer = {
+                DesktopSecondaryButton(
+                    text = stringResource(R.string.common_cancel),
+                    enabled = !busy,
+                    compact = true,
+                    onClick = { dnsOpen = false },
+                )
+                DesktopPrimaryButton(
                     text = stringResource(R.string.common_save),
                     loading = busy,
                     enabled = !busy && items.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth(),
+                    compact = true,
                     onClick = {
                         setBusy(true)
                         scope.launch {
@@ -1132,53 +1445,186 @@ private fun AdminSystemPane(
                         }
                     },
                 )
-                Spacer(Modifier.height(14.dp))
+            },
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                StannumTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    placeholder = "1.1.1.1",
+                    compact = true,
+                    mono = true,
+                    modifier = Modifier.weight(1f),
+                )
+                DesktopSecondaryButton(
+                    text = stringResource(R.string.common_add),
+                    enabled = items.size < 4,
+                    compact = true,
+                    height = 34.dp,
+                    onClick = {
+                        val ip = draft.trim()
+                        if (ip.isNotEmpty() && ip !in items) {
+                            items = items + ip
+                            draft = ""
+                        }
+                    },
+                )
+            }
+            StannumCard(cornerRadius = 10.dp) {
+                if (items.isEmpty()) {
+                    Text(stringResource(R.string.common_empty), color = c.textTertiary, fontSize = 12.5.sp, modifier = Modifier.padding(14.dp))
+                } else {
+                    items.forEachIndexed { idx, ip ->
+                        if (idx > 0) InsetDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TabularMonoText(ip, color = c.textPrimary, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium))
+                            DesktopIconButton(
+                                icon = Icons.Outlined.Delete,
+                                contentDescription = null,
+                                tint = c.danger,
+                                hoverTone = IconHoverTone.DANGER,
+                                onClick = { items = items.filterIndexed { i, _ -> i != idx } },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TrafficLineChart(
+private fun TrafficAreaLineChart(
     analytics: MobileTrafficAnalytics?,
+    range: String,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStannumColors.current
     val points = analytics?.points ?: emptyList()
+    var scrubIdx by remember(points) { mutableStateOf<Int?>(null) }
+
     if (points.isEmpty()) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.common_empty), color = c.textTertiary, fontSize = 12.5.sp)
         }
         return
     }
-    Canvas(modifier = modifier) {
-        val maxVal = points.maxOf { maxOf(it.rxBytes, it.txBytes) }.coerceAtLeast(1uL).toFloat()
-        val rxColor = c.successDot
-        val txColor = c.brand
-        val gridColor = c.rowDivider
 
-        for (i in 0..3) {
-            val y = size.height * (i / 3f)
-            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-        }
+    val fmtPattern = when (range) {
+        "1m" -> "HH:mm:ss"
+        "15m", "1h", "24h" -> "HH:mm"
+        else -> "M/d"
+    }
+    val formatter = remember(fmtPattern) { SimpleDateFormat(fmtPattern, Locale.getDefault()) }
 
-        val stepX = if (points.size > 1) size.width / (points.size - 1) else size.width
-        val rxPath = Path()
-        val txPath = Path()
-        points.forEachIndexed { i, pt ->
-            val x = stepX * i
-            val rxY = size.height - (pt.rxBytes.toFloat() / maxVal) * (size.height - 8f) - 4f
-            val txY = size.height - (pt.txBytes.toFloat() / maxVal) * (size.height - 8f) - 4f
-            if (i == 0) {
-                rxPath.moveTo(x, rxY)
-                txPath.moveTo(x, txY)
-            } else {
-                rxPath.lineTo(x, rxY)
-                txPath.lineTo(x, txY)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(modifier = modifier) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(points) {
+                        detectTapGestures { offset ->
+                            if (points.size > 1) {
+                                val ratio = (offset.x / size.width).coerceIn(0f, 1f)
+                                scrubIdx = kotlin.math.round(ratio * (points.size - 1)).toInt()
+                            }
+                        }
+                    }
+                    .pointerInput(points) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = { scrubIdx = null },
+                            onDragCancel = { scrubIdx = null },
+                            onHorizontalDrag = { change, _ ->
+                                if (points.size > 1) {
+                                    val ratio = (change.position.x / size.width).coerceIn(0f, 1f)
+                                    scrubIdx = kotlin.math.round(ratio * (points.size - 1)).toInt()
+                                }
+                            },
+                        )
+                    },
+            ) {
+                val maxVal = points.maxOf { maxOf(it.rxBytes, it.txBytes) }.coerceAtLeast(1024uL).toFloat()
+                val padT = 10f
+                val padB = 6f
+                val plotH = (size.height - padT - padB).coerceAtLeast(1f)
+                val stepX = if (points.size > 1) size.width / (points.size - 1) else size.width
+
+                // Dashed horizontal gridlines
+                val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                drawLine(c.borderSubtle, Offset(0f, padT), Offset(size.width, padT), strokeWidth = 1f, pathEffect = dash)
+                drawLine(c.borderSubtle, Offset(0f, padT + plotH / 2f), Offset(size.width, padT + plotH / 2f), strokeWidth = 1f, pathEffect = dash)
+                drawLine(c.borderDefault, Offset(0f, size.height - padB), Offset(size.width, size.height - padB), strokeWidth = 1.2f)
+
+                val rxPath = Path()
+                val txPath = Path()
+                val rxArea = Path()
+
+                points.forEachIndexed { i, pt ->
+                    val x = stepX * i
+                    val rxY = padT + plotH - (pt.rxBytes.toFloat() / maxVal) * plotH
+                    val txY = padT + plotH - (pt.txBytes.toFloat() / maxVal) * plotH
+                    if (i == 0) {
+                        rxPath.moveTo(x, rxY)
+                        txPath.moveTo(x, txY)
+                        rxArea.moveTo(x, size.height - padB)
+                        rxArea.lineTo(x, rxY)
+                    } else {
+                        rxPath.lineTo(x, rxY)
+                        txPath.lineTo(x, txY)
+                        rxArea.lineTo(x, rxY)
+                    }
+                }
+                rxArea.lineTo(stepX * (points.size - 1), size.height - padB)
+                rxArea.close()
+
+                drawPath(rxArea, color = CHART_RX_BLUE.copy(alpha = 0.12f))
+                drawPath(rxPath, color = CHART_RX_BLUE, style = Stroke(width = 3.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(txPath, color = CHART_TX_GREEN, style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+                scrubIdx?.let { idx ->
+                    val x = stepX * idx.coerceIn(0, points.lastIndex)
+                    drawLine(
+                        color = c.textDisabled,
+                        start = Offset(x, padT),
+                        end = Offset(x, size.height - padB),
+                        strokeWidth = 1.4f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f), 0f),
+                    )
+                }
+            }
+
+            scrubIdx?.let { idx ->
+                val pt = points.getOrNull(idx) ?: return@let
+                val timeLabel = formatter.format(Date(pt.tsUnix.toLong() * 1000L))
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(c.surfaceElevated)
+                        .border(1.dp, c.borderSubtle, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    TabularMonoText(
+                        text = "$timeLabel · ↑${formatSignedBytes(pt.rxBytes.toLong())} · ↓${formatSignedBytes(pt.txBytes.toLong())}",
+                        color = c.textPrimary,
+                        style = TextStyle(fontSize = 10.5.sp),
+                    )
+                }
             }
         }
-        drawPath(rxPath, color = rxColor, style = Stroke(width = 4f, cap = StrokeCap.Round))
-        drawPath(txPath, color = txColor, style = Stroke(width = 4f, cap = StrokeCap.Round))
+
+        if (points.size >= 2) {
+            val mid = points[points.size / 2]
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TabularMonoText(formatter.format(Date(points.first().tsUnix.toLong() * 1000L)), color = c.textTertiary, style = TextStyle(fontSize = 10.sp))
+                TabularMonoText(formatter.format(Date(mid.tsUnix.toLong() * 1000L)), color = c.textTertiary, style = TextStyle(fontSize = 10.sp))
+                TabularMonoText(formatter.format(Date(points.last().tsUnix.toLong() * 1000L)), color = c.textTertiary, style = TextStyle(fontSize = 10.sp))
+            }
+        }
     }
 }
 
@@ -1205,62 +1651,124 @@ private fun AdminBehaviorPane(
         ).onSuccess { data = it }
     }
 
+    val resp = data
+    val cpuTint = heatAlpha(((resp?.avgCpuPct ?: 0.0) / 100.0).toFloat())
+    val memTint = heatAlpha(((resp?.avgMemMb ?: 0u).toFloat() / 16384f))
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val resp = data
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KpiCard(stringResource(R.string.admin_behavior_clients), (resp?.clients?.size ?: 0).toString(), Modifier.weight(1f))
-            KpiCard(
-                stringResource(R.string.admin_behavior_traffic),
-                formatSignedBytes(((resp?.totalRxBytes ?: 0uL) + (resp?.totalTxBytes ?: 0uL)).toLong()),
-                Modifier.weight(1f),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.admin_tab_behavior),
+                color = c.textPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.4).sp,
             )
-            KpiCard(stringResource(R.string.admin_behavior_cpu), "${"%.1f".format(resp?.avgCpuPct ?: 0.0)}%", Modifier.weight(1f))
-            KpiCard(stringResource(R.string.admin_behavior_mem), "${resp?.avgMemMb ?: 0}M", Modifier.weight(1f))
+            StannumMetaPill(text = (resp?.totalRecords ?: 0uL).toString())
         }
 
+        // 2x2 Task Manager KPI Grid with desktop heat tinting
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AdminKpiCard(
+                label = stringResource(R.string.admin_behavior_clients),
+                value = (resp?.clients?.size ?: 0).toString(),
+                modifier = Modifier.weight(1f),
+            )
+            AdminKpiCard(
+                label = stringResource(R.string.admin_behavior_traffic),
+                value = formatSignedBytes(((resp?.totalRxBytes ?: 0uL) + (resp?.totalTxBytes ?: 0uL)).toLong()),
+                modifier = Modifier.weight(1f),
+                compactValue = true,
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AdminKpiCard(
+                label = stringResource(R.string.admin_behavior_cpu),
+                value = "${"%.1f".format(resp?.avgCpuPct ?: 0.0)}%",
+                tintBg = if (cpuTint > 0f) CHART_AMBER.copy(alpha = cpuTint) else null,
+                modifier = Modifier.weight(1f),
+            )
+            AdminKpiCard(
+                label = stringResource(R.string.admin_behavior_mem),
+                value = "${resp?.avgMemMb ?: 0u} MB",
+                tintBg = if (memTint > 0f) CHART_RX_BLUE.copy(alpha = memTint) else null,
+                modifier = Modifier.weight(1f),
+                compactValue = true,
+            )
+        }
+
+        // Filter Bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                OutlinedButton(onClick = { userMenuOpen = true }, shape = RoundedCornerShape(8.dp)) {
-                    Text(if (selectedUser == "all") stringResource(R.string.common_all) else selectedUser, fontSize = 12.sp)
-                }
-                DropdownMenu(expanded = userMenuOpen, onDismissRequest = { userMenuOpen = false }) {
+                DesktopSecondaryButton(
+                    text = if (selectedUser == "all") stringResource(R.string.common_all) else selectedUser,
+                    compact = true,
+                    height = 34.dp,
+                    onClick = { userMenuOpen = true },
+                )
+                DropdownMenu(
+                    expanded = userMenuOpen,
+                    onDismissRequest = { userMenuOpen = false },
+                    modifier = Modifier.background(c.surface),
+                ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.common_all)) },
+                        text = { Text(stringResource(R.string.common_all), color = c.textPrimary) },
                         onClick = { userMenuOpen = false; onUserChange("all") },
                     )
                     snap.users.forEach { u ->
                         DropdownMenuItem(
-                            text = { Text(u.username) },
+                            text = { Text(if (u.online) "${u.username} ●" else u.username, color = c.textPrimary) },
                             onClick = { userMenuOpen = false; onUserChange(u.username) },
                         )
                     }
                 }
             }
-            OutlinedTextField(
+            StannumTextField(
                 value = search,
                 onValueChange = { search = it },
-                placeholder = { Text(stringResource(R.string.admin_search_hint)) },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
+                placeholder = stringResource(R.string.admin_search_hint),
+                compact = true,
+                leadingIcon = Icons.Outlined.Search,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("5m", "1h", "24h", "7d", "30d").forEach { r ->
                 PresetChip(r, range == r) { range = r }
             }
         }
 
+        // Live Client Resource Pills (.tm-client-strip)
+        val clients = resp?.clients ?: emptyList()
+        if (clients.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                clients.forEach { client ->
+                    StannumMetaPill(
+                        text = "${client.username} · ${client.deviceName} · CPU ${"%.1f".format(client.clientCpuPct)}% · ${client.clientMemUsedMb}MB",
+                        dotColor = if (client.online) c.successDot else c.textDisabled,
+                    )
+                }
+            }
+        }
+
+        // Task Manager Audit Records
         val records = resp?.records ?: emptyList()
         val maxTraffic = (records.maxOfOrNull { it.rxBytes + it.txBytes } ?: 1uL).coerceAtLeast(1uL).toFloat()
-        InsetGroupedCard {
+        StannumCard {
             if (records.isEmpty()) {
-                Text(stringResource(R.string.common_empty), color = c.textTertiary, modifier = Modifier.padding(18.dp))
+                Text(stringResource(R.string.common_empty), color = c.textTertiary, fontSize = 12.5.sp, modifier = Modifier.padding(20.dp))
             } else {
                 records.take(100).forEachIndexed { idx, row ->
                     if (idx > 0) InsetDivider()
@@ -1268,28 +1776,48 @@ private fun AdminBehaviorPane(
                     val cpuRatio = (row.cpuPct / 100.0).toFloat().coerceIn(0f, 1f)
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                text = "${row.appName} ${if (row.pid > 0u) "(${row.pid})" else ""}",
-                                color = c.textPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            TabularMonoText(row.timeText.substringAfter(' '), color = c.textTertiary, style = TextStyle(fontSize = 12.sp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = row.appName,
+                                    color = c.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (row.pid > 0u) {
+                                    TabularMonoText(row.pid.toString(), color = c.textTertiary, style = TextStyle(fontSize = 11.sp))
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StannumTagMuted(row.protocol)
+                                TabularMonoText(row.timeText.substringAfter(' '), color = c.textTertiary, style = TextStyle(fontSize = 11.sp))
+                            }
                         }
                         TabularMonoText(
-                            text = "${row.username} · ${row.protocol} · ${row.srcIp} → ${row.dstIp}",
+                            text = "${row.username} · ${row.srcIp} → ${row.dstIp}",
                             color = c.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(fontSize = 12.sp),
+                            style = TextStyle(fontSize = 11.5.sp),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            HeatTag("↑${formatSignedBytes(row.txBytes.toLong())} ↓${formatSignedBytes(row.rxBytes.toLong())}", Color(0xFF10B981), trafficRatio)
-                            HeatTag("CPU ${"%.1f".format(row.cpuPct)}%", Color(0xFFF59E0B), cpuRatio)
-                            if (row.memMb > 0u) HeatTag("${row.memMb} MB", Color(0xFF3B82F6), (row.memMb.toFloat() / 4096f).coerceIn(0f, 1f))
+                            HeatTag("↑${formatSignedBytes(row.txBytes.toLong())} ↓${formatSignedBytes(row.rxBytes.toLong())}", CHART_TX_GREEN, trafficRatio)
+                            HeatTag("CPU ${"%.1f".format(row.cpuPct)}%", CHART_AMBER, cpuRatio)
+                            if (row.memMb > 0u) {
+                                HeatTag("${row.memMb} MB", CHART_RX_BLUE, (row.memMb.toFloat() / 4096f).coerceIn(0f, 1f))
+                            }
                         }
                     }
                 }
@@ -1301,21 +1829,64 @@ private fun AdminBehaviorPane(
 @Composable
 private fun AdminAuditLogsPane(snap: MobileAdminSnapshot) {
     val c = LocalStannumColors.current
-    InsetGroupedCard {
-        if (snap.auditLogs.isEmpty()) {
-            Text(stringResource(R.string.common_empty), color = c.textTertiary, modifier = Modifier.padding(18.dp))
-        } else {
-            snap.auditLogs.forEachIndexed { idx, entry ->
-                if (idx > 0) InsetDivider()
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${entry.operator} · ${entry.action}", color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        TabularMonoText(entry.time, color = c.textTertiary, style = TextStyle(fontSize = 12.sp))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.admin_tab_audit),
+                color = c.textPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.4).sp,
+            )
+            StannumMetaPill(text = snap.auditLogs.size.toString())
+        }
+        StannumCard {
+            if (snap.auditLogs.isEmpty()) {
+                Text(stringResource(R.string.common_empty), color = c.textTertiary, fontSize = 12.5.sp, modifier = Modifier.padding(20.dp))
+            } else {
+                snap.auditLogs.forEachIndexed { idx, entry ->
+                    if (idx > 0) InsetDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                StannumTagMuted(entry.action)
+                                TabularMonoText(
+                                    text = entry.target,
+                                    color = c.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                                )
+                            }
+                            Text(
+                                text = entry.detail,
+                                color = c.textTertiary,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                            )
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            TabularMonoText(entry.operator, color = c.textSecondary, style = TextStyle(fontSize = 11.sp))
+                            TabularMonoText(entry.time, color = c.textTertiary, style = TextStyle(fontSize = 10.5.sp))
+                        }
                     }
-                    Text("${entry.target} — ${entry.detail}", color = c.textSecondary, fontSize = 12.sp)
                 }
             }
         }
@@ -1323,20 +1894,48 @@ private fun AdminAuditLogsPane(snap: MobileAdminSnapshot) {
 }
 
 @Composable
-private fun KpiCard(label: String, value: String, modifier: Modifier = Modifier) {
+private fun AdminKpiCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    sub: String? = null,
+    tintBg: Color? = null,
+    compactValue: Boolean = false,
+) {
     val c = LocalStannumColors.current
-    InsetGroupedCard(modifier = modifier) {
+    StannumCard(modifier = modifier) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (tintBg != null) Modifier.background(tintBg) else Modifier)
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(label, color = c.textTertiary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = label,
+                color = c.textTertiary,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             TabularMonoText(
                 text = value,
                 color = c.textPrimary,
-                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                style = TextStyle(
+                    fontSize = if (compactValue) 16.sp else 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.4).sp,
+                ),
                 maxLines = 1,
             )
+            if (sub != null) {
+                TabularMonoText(
+                    text = sub,
+                    color = c.textTertiary,
+                    style = TextStyle(fontSize = 10.5.sp),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -1345,59 +1944,64 @@ private fun KpiCard(label: String, value: String, modifier: Modifier = Modifier)
 private fun AdminKvRow(label: String, value: String) {
     val c = LocalStannumColors.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = c.textSecondary, fontSize = 13.5.sp)
-        TabularMonoText(value, color = c.textPrimary, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium))
+        Text(label, color = c.textSecondary, fontSize = 13.sp)
+        TabularMonoText(
+            text = value,
+            color = c.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        )
     }
 }
 
 @Composable
 private fun PresetChip(label: String, active: Boolean, onClick: () -> Unit) {
     val c = LocalStannumColors.current
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .height(23.dp)
+            .clip(shape)
             .background(if (active) c.brandSoft else c.subtle)
-            .border(0.5.dp, if (active) c.brand else c.borderSubtle, RoundedCornerShape(8.dp))
+            .border(1.dp, if (active) c.brand else c.borderSubtle, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
+        TabularMonoText(
             text = label,
             color = if (active) c.brand else c.textSecondary,
-            fontSize = 12.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium),
         )
     }
 }
 
 @Composable
 private fun HeatTag(text: String, tint: Color, ratio: Float) {
-    val alpha = 0.08f + ratio * 0.24f
+    val alpha = 0.08f + ratio.coerceIn(0f, 1f) * 0.24f
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .background(tint.copy(alpha = alpha))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
-        TabularMonoText(text, color = LocalStannumColors.current.textPrimary, style = TextStyle(fontSize = 12.sp))
+        TabularMonoText(
+            text = text,
+            color = LocalStannumColors.current.textPrimary,
+            style = TextStyle(fontSize = 11.sp),
+        )
     }
 }
 
-@Composable
-private fun ResetRow(label: String, enabled: Boolean, onReset: () -> Unit) {
-    val c = LocalStannumColors.current
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = c.textPrimary, fontSize = 13.5.sp)
-        TextButton(enabled = enabled, onClick = onReset) {
-            Text(stringResource(R.string.admin_reset_btn), color = c.warning, fontWeight = FontWeight.Medium)
-        }
-    }
+private fun heatAlpha(ratio: Float): Float {
+    val clamped = ratio.coerceIn(0f, 1f)
+    return if (clamped <= 0.01f) 0f else 0.06f + clamped * 0.24f
 }

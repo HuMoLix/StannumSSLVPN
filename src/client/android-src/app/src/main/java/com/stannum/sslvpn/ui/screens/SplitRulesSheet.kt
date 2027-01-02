@@ -2,24 +2,19 @@ package com.stannum.sslvpn.ui.screens
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,10 +33,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stannum.sslvpn.R
 import com.stannum.sslvpn.data.StannumRepository
+import com.stannum.sslvpn.ui.components.DesktopCheckbox
+import com.stannum.sslvpn.ui.components.DesktopLinkButton
+import com.stannum.sslvpn.ui.components.DesktopPrimaryButton
+import com.stannum.sslvpn.ui.components.DesktopSecondaryButton
 import com.stannum.sslvpn.ui.components.InsetDivider
-import com.stannum.sslvpn.ui.components.InsetGroupedCard
-import com.stannum.sslvpn.ui.components.PrimaryActionButton
-import com.stannum.sslvpn.ui.components.SlidingSegmentedControl
+import com.stannum.sslvpn.ui.components.SegmentTone
+import com.stannum.sslvpn.ui.components.SegmentedOption
+import com.stannum.sslvpn.ui.components.SlidingSegmentedControlRich
+import com.stannum.sslvpn.ui.components.StannumCard
+import com.stannum.sslvpn.ui.components.StannumDialog
+import com.stannum.sslvpn.ui.components.StannumTextField
 import com.stannum.sslvpn.ui.components.TabularMonoText
 import com.stannum.sslvpn.ui.components.ToastTone
 import com.stannum.sslvpn.ui.theme.LocalStannumColors
@@ -57,7 +59,6 @@ private data class InstalledAppEntry(
     val label: String,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SplitRulesSheet(
     snapshot: MobileSnapshot,
@@ -83,7 +84,7 @@ fun SplitRulesSheet(
     }
 
     LaunchedEffect(Unit) {
-        val list = withContext(Dispatchers.IO) {
+        installedApps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
@@ -96,7 +97,6 @@ fun SplitRulesSheet(
                 .distinctBy { it.packageName }
                 .sortedBy { it.label.lowercase() }
         }
-        installedApps = list
     }
 
     val filtered = remember(installedApps, search) {
@@ -107,91 +107,19 @@ fun SplitRulesSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.split_title),
-                color = c.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
+    StannumDialog(
+        title = stringResource(R.string.split_title),
+        onDismiss = onDismiss,
+        maxWidth = 520.dp,
+        footer = {
+            DesktopSecondaryButton(
+                text = stringResource(R.string.common_cancel),
+                compact = true,
+                onClick = onDismiss,
             )
-
-            Text(
-                text = stringResource(R.string.split_default_policy),
-                color = c.textSecondary,
-                fontSize = 12.5.sp,
-            )
-
-            SlidingSegmentedControl(
-                options = listOf(
-                    MobileProxyMode.DIRECT to stringResource(R.string.split_direct_default),
-                    MobileProxyMode.PROXY to stringResource(R.string.split_proxy_default),
-                ),
-                selected = if (defaultAction == MobileProxyMode.PROXY) MobileProxyMode.PROXY else MobileProxyMode.DIRECT,
-                onSelect = { defaultAction = it },
-            )
-
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                placeholder = { Text(stringResource(R.string.split_search_hint)) },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            InsetGroupedCard(modifier = Modifier.heightIn(max = 320.dp)) {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    itemsIndexed(filtered, key = { _, item -> item.packageName }) { idx, app ->
-                        if (idx > 0) InsetDivider()
-                        val checked = app.packageName in selectedPackages
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = { next ->
-                                    selectedPackages = if (next) selectedPackages + app.packageName
-                                    else selectedPackages - app.packageName
-                                },
-                                colors = CheckboxDefaults.colors(checkedColor = c.brand),
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = app.label,
-                                    color = c.textPrimary,
-                                    fontSize = 13.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                TabularMonoText(
-                                    text = app.packageName,
-                                    color = c.textTertiary,
-                                    style = TextStyle(fontSize = 12.sp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            PrimaryActionButton(
+            DesktopPrimaryButton(
                 text = stringResource(R.string.common_save),
-                modifier = Modifier.fillMaxWidth(),
+                compact = true,
                 onClick = {
                     val ruleAction = if (defaultAction == MobileProxyMode.DIRECT) MobileProxyMode.PROXY
                     else MobileProxyMode.DIRECT
@@ -214,7 +142,133 @@ fun SplitRulesSheet(
                     }
                 },
             )
-            Spacer(Modifier.height(14.dp))
+        },
+    ) {
+        // Quick Search Bar
+        StannumTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = stringResource(R.string.split_search_hint),
+            compact = true,
+            leadingIcon = Icons.Outlined.Search,
+        )
+
+        // Minimalist Inset Grouped Rules List
+        StannumCard(cornerRadius = 10.dp) {
+            if (filtered.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.common_empty),
+                    color = c.textTertiary,
+                    fontSize = 12.5.sp,
+                    modifier = Modifier.padding(18.dp),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp),
+                ) {
+                    itemsIndexed(filtered, key = { _, item -> item.packageName }) { idx, app ->
+                        if (idx > 0) InsetDivider()
+                        val checked = app.packageName in selectedPackages
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedPackages = if (!checked) selectedPackages + app.packageName
+                                    else selectedPackages - app.packageName
+                                }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DesktopCheckbox(
+                                checked = checked,
+                                onCheckedChange = { next ->
+                                    selectedPackages = if (next) selectedPackages + app.packageName
+                                    else selectedPackages - app.packageName
+                                },
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(
+                                    text = app.label,
+                                    color = c.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                TabularMonoText(
+                                    text = app.packageName,
+                                    color = c.textTertiary,
+                                    style = TextStyle(fontSize = 11.sp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pinned Default Policy Card (1:1 SplitRulesWindow.vue)
+        StannumCard(cornerRadius = 10.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.split_other_apps),
+                        color = c.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = stringResource(R.string.split_other_apps_desc),
+                        color = c.textTertiary,
+                        fontSize = 11.5.sp,
+                    )
+                }
+                SlidingSegmentedControlRich(
+                    options = listOf(
+                        SegmentedOption(MobileProxyMode.DIRECT, "Direct", SegmentTone.DIRECT),
+                        SegmentedOption(MobileProxyMode.PROXY, "Proxy", SegmentTone.PROXY),
+                    ),
+                    selected = if (defaultAction == MobileProxyMode.PROXY) MobileProxyMode.PROXY else MobileProxyMode.DIRECT,
+                    onSelect = { defaultAction = it },
+                    compact = true,
+                    modifier = Modifier.width(126.dp),
+                )
+            }
+        }
+
+        // Footer meta row (matches .rules-win-footer)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TabularMonoText(
+                text = stringResource(R.string.split_footer, selectedPackages.size),
+                color = c.textTertiary,
+                style = TextStyle(fontSize = 11.5.sp),
+            )
+            DesktopLinkButton(
+                text = stringResource(R.string.split_restore_default),
+                fontSize = 12f,
+                onClick = {
+                    selectedPackages = emptySet()
+                    defaultAction = MobileProxyMode.DIRECT
+                },
+            )
         }
     }
 }

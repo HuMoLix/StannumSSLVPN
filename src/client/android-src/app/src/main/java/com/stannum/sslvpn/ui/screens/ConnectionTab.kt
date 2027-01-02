@@ -6,10 +6,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,18 +17,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -36,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -44,16 +44,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stannum.sslvpn.R
 import com.stannum.sslvpn.data.StageNotice
 import com.stannum.sslvpn.data.StannumRepository
+import com.stannum.sslvpn.ui.components.DesktopDangerSoftButton
+import com.stannum.sslvpn.ui.components.DesktopIconButton
+import com.stannum.sslvpn.ui.components.DesktopPrimaryButton
 import com.stannum.sslvpn.ui.components.InsetDivider
-import com.stannum.sslvpn.ui.components.InsetGroupedCard
-import com.stannum.sslvpn.ui.components.PrimaryActionButton
-import com.stannum.sslvpn.ui.components.SoftDangerButton
-import com.stannum.sslvpn.ui.components.StatusPill
+import com.stannum.sslvpn.ui.components.StannumCard
+import com.stannum.sslvpn.ui.components.StannumMetaPill
+import com.stannum.sslvpn.ui.components.StannumTagMuted
 import com.stannum.sslvpn.ui.components.TabularMonoText
 import com.stannum.sslvpn.ui.components.ToastTone
 import com.stannum.sslvpn.ui.theme.LocalReducedMotion
@@ -82,9 +85,11 @@ fun ConnectionTab(
     val clipboard = LocalClipboardManager.current
     val copiedToast = stringResource(R.string.toast_copied)
 
-    val online = snapshot.status == MobileConnectionStatus.ONLINE
-    val connecting = snapshot.status == MobileConnectionStatus.CONNECTING || (stage.stage.isNotBlank() && stage.stage != "connected")
+    val stagedConnecting = stage.stage.isNotBlank()
     val stageConnected = stage.stage == "connected"
+    val online = snapshot.status == MobileConnectionStatus.ONLINE
+    val connecting = snapshot.status == MobileConnectionStatus.CONNECTING
+    val disconnecting = snapshot.status == MobileConnectionStatus.DISCONNECTING
     val stepIndex = when (stage.stage) {
         "checking_adapter" -> 1
         "fetching_config" -> 2
@@ -94,143 +99,211 @@ fun ConnectionTab(
         else -> 0
     }
 
-    val statusDotColor = when {
-        stageConnected || online -> c.successDot
-        connecting -> c.brand
+    val isOnlineVisual = (stagedConnecting && stageConnected) || (!stagedConnecting && online)
+    val isConnectingVisual = (stagedConnecting && !stageConnected) || (!stagedConnecting && connecting)
+
+    val indicatorBg = when {
+        isOnlineVisual -> c.successBg
+        isConnectingVisual -> c.infoBg
+        disconnecting -> c.warningBg
+        else -> c.subtle
+    }
+    val indicatorDot = when {
+        isOnlineVisual -> c.successDot
+        isConnectingVisual -> c.brand
+        disconnecting -> c.warning
         else -> c.textDisabled
     }
-    val statusText = when {
-        stage.message.isNotBlank() -> stage.message
-        online -> "${snapshot.rttMs ?: 0}ms · ${"%.1f".format(snapshot.packetLossPct ?: 0.0)}%"
+    val indicatorHalo = when {
+        isOnlineVisual -> c.successHalo
+        isConnectingVisual -> c.connectingHalo
+        disconnecting -> c.warningBg
+        else -> Color.Transparent
+    }
+
+    val pillText = when {
+        stagedConnecting -> stage.message
+        online -> stringResource(
+            R.string.conn_pill_online,
+            snapshot.rttMs?.toInt() ?: 0,
+            "%.1f".format(snapshot.packetLossPct ?: 0.0),
+        )
         connecting -> stringResource(R.string.status_connecting)
         else -> stringResource(R.string.status_offline)
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "haloPulse")
+    val heroTitle = when {
+        stagedConnecting -> stage.message
+        online -> stringResource(R.string.conn_hero_online)
+        connecting -> stringResource(R.string.conn_hero_connecting)
+        else -> stringResource(R.string.conn_hero_offline)
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "heroHaloPulse")
     val haloScale by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.18f,
+        targetValue = 1.32f,
         animationSpec = infiniteRepeatable(
             animation = tween(1400, easing = MotionTokens.EaseInOutStrong),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "haloScale",
+        label = "heroHaloScale",
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Header Row
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // .sn-pane-header
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.conn_title),
                 color = c.textPrimary,
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.44).sp,
+                letterSpacing = (-0.4).sp,
             )
-            StatusPill(text = statusText, dotColor = statusDotColor)
+            StannumMetaPill(
+                text = pillText,
+                dotColor = indicatorDot,
+                modifier = Modifier.padding(start = 8.dp),
+            )
         }
 
-        // Hero Card
-        InsetGroupedCard {
-            Column(
+        // Horizontal Desktop .conn-hero Card
+        StannumCard {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    val showHalo = (online || connecting) && !reduced
-                    if (showHalo) {
-                        Box(
-                            modifier = Modifier
-                                .size(76.dp)
-                                .graphicsLayer {
-                                    scaleX = haloScale
-                                    scaleY = haloScale
-                                    alpha = 0.25f
-                                }
-                                .clip(CircleShape)
-                                .background(statusDotColor),
-                        )
-                    }
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // 38dp circular .hero-indicator with soft bg + 11dp dot + halo ring
                     Box(
                         modifier = Modifier
-                            .size(68.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(statusDotColor.copy(alpha = 0.14f))
-                            .border(1.dp, statusDotColor.copy(alpha = 0.35f), CircleShape),
+                            .background(indicatorBg),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PowerSettingsNew,
-                            contentDescription = null,
-                            tint = statusDotColor,
-                            modifier = Modifier.size(32.dp),
+                        if ((isOnlineVisual || isConnectingVisual) && !reduced) {
+                            Box(
+                                modifier = Modifier
+                                    .size(19.dp)
+                                    .graphicsLayer {
+                                        scaleX = haloScale
+                                        scaleY = haloScale
+                                    }
+                                    .clip(CircleShape)
+                                    .background(indicatorHalo),
+                            )
+                        } else if (indicatorHalo != Color.Transparent) {
+                            Box(
+                                modifier = Modifier
+                                    .size(19.dp)
+                                    .clip(CircleShape)
+                                    .background(indicatorHalo),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(11.dp)
+                                .clip(CircleShape)
+                                .background(indicatorDot),
                         )
                     }
-                }
 
-                Text(
-                    text = when {
-                        stage.message.isNotBlank() -> stage.message
-                        online -> stringResource(R.string.status_online)
-                        connecting -> stringResource(R.string.status_connecting)
-                        else -> stringResource(R.string.status_offline)
-                    },
-                    color = c.textPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-
-                if (stepIndex > 0) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        TabularMonoText(
-                            text = stringResource(R.string.conn_stage_step, stepIndex, 5),
-                            color = c.textTertiary,
-                            style = TextStyle(fontSize = 12.sp),
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = heroTitle,
+                            color = c.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (i in 1..5) {
-                                Box(
-                                    modifier = Modifier
-                                        .height(4.dp)
-                                        .size(width = 24.dp, height = 4.dp)
-                                        .clip(CircleShape)
-                                        .background(if (i <= stepIndex) statusDotColor else c.subtle),
+                        if (stepIndex > 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                TabularMonoText(
+                                    text = stringResource(R.string.conn_stage_step, stepIndex, 5),
+                                    color = c.textSecondary,
+                                    style = TextStyle(fontSize = 12.sp),
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    for (i in 1..5) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 12.dp, height = 3.dp)
+                                                .clip(CircleShape)
+                                                .background(if (i <= stepIndex) indicatorDot else c.subtle),
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (online) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.conn_sub_online),
+                                    color = c.textSecondary,
+                                    fontSize = 12.5.sp,
+                                )
+                                TabularMonoText(
+                                    text = formatDuration(snapshot.uptimeSec),
+                                    color = c.textSecondary,
+                                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
                                 )
                             }
+                        } else if (connecting) {
+                            Text(
+                                text = stringResource(R.string.conn_sub_connecting),
+                                color = c.textSecondary,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.conn_sub_offline),
+                                color = c.textSecondary,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
-                } else if (online) {
-                    TabularMonoText(
-                        text = formatDuration(snapshot.uptimeSec),
-                        color = c.textSecondary,
-                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                    )
                 }
 
-                Spacer(Modifier.height(2.dp))
-                if (online || connecting) {
-                    SoftDangerButton(
+                when {
+                    stagedConnecting -> DesktopPrimaryButton(
+                        text = if (stageConnected) stringResource(R.string.status_online)
+                        else stringResource(R.string.status_connecting),
+                        enabled = false,
+                        loading = !stageConnected,
+                        onClick = {},
+                    )
+                    online || connecting || disconnecting -> DesktopDangerSoftButton(
                         text = stringResource(R.string.action_disconnect),
-                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !disconnecting,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             onDisconnect()
                         },
                     )
-                } else {
-                    PrimaryActionButton(
+                    else -> DesktopPrimaryButton(
                         text = stringResource(R.string.action_connect),
-                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onConnect()
@@ -240,151 +313,218 @@ fun ConnectionTab(
             }
         }
 
-        // Info Inset Card (with one-tap copy + Split Rules trigger)
-        InsetGroupedCard {
-            CopyableRow(
+        // Desktop .conn-info-card (44dp rows)
+        StannumCard {
+            val unassigned = stringResource(R.string.conn_unassigned)
+            InfoKvCopyRow(
                 label = stringResource(R.string.label_server),
                 value = snapshot.serverAddress.ifBlank { "—" },
+                muted = snapshot.serverAddress.isBlank(),
                 canCopy = snapshot.serverAddress.isNotBlank(),
                 onCopy = {
                     clipboard.setText(AnnotatedString(snapshot.serverAddress))
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     repository.showToast(copiedToast, ToastTone.SUCCESS)
                 },
             )
             InsetDivider()
-            CopyableRow(
+            val vipOnline = online && snapshot.virtualIp.isNotBlank()
+            InfoKvCopyRow(
                 label = stringResource(R.string.label_vip),
-                value = if (online && snapshot.virtualIp.isNotBlank()) snapshot.virtualIp else "—",
-                canCopy = online && snapshot.virtualIp.isNotBlank(),
+                value = if (vipOnline) snapshot.virtualIp else unassigned,
+                muted = !vipOnline,
+                canCopy = vipOnline,
                 onCopy = {
                     clipboard.setText(AnnotatedString(snapshot.virtualIp))
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     repository.showToast(copiedToast, ToastTone.SUCCESS)
                 },
             )
             InsetDivider()
-            CopyableRow(
+            val dnsOnline = online && snapshot.dnsServer.isNotBlank()
+            InfoKvCopyRow(
                 label = "DNS",
-                value = if (online && snapshot.dnsServer.isNotBlank()) snapshot.dnsServer else "—",
-                canCopy = online && snapshot.dnsServer.isNotBlank(),
+                value = if (dnsOnline) snapshot.dnsServer else unassigned,
+                muted = !dnsOnline,
+                canCopy = dnsOnline,
                 onCopy = {
                     clipboard.setText(AnnotatedString(snapshot.dnsServer))
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     repository.showToast(copiedToast, ToastTone.SUCCESS)
                 },
-            )
-            InsetDivider()
-            SimpleMonoRow(
-                label = stringResource(R.string.label_engine),
-                value = if (snapshot.engine == MobileTunnelEngine.WG) "WG" else "STP",
-            )
-            InsetDivider()
-            SimpleMonoRow(
-                label = stringResource(R.string.label_protocol),
-                value = snapshot.protocol.ifBlank { "—" },
             )
             InsetDivider()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = snapshot.tunnelMode == MobileTunnelMode.RULE) { onOpenSplitRules() }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .height(44.dp)
+                    .padding(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.label_tunnel_mode), color = c.textSecondary, fontSize = 13.5.sp)
+                Text(
+                    text = stringResource(R.string.label_engine),
+                    color = c.textSecondary,
+                    fontSize = 13.sp,
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    TabularMonoText(
+                        text = if (snapshot.engine == MobileTunnelEngine.WG) "WG" else "STP",
+                        color = c.textPrimary,
+                        style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                    )
+                    if (online && snapshot.protocol.isNotBlank()) {
+                        StannumTagMuted(snapshot.protocol)
+                    }
+                }
+            }
+            InsetDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clickable(enabled = snapshot.tunnelMode == MobileTunnelMode.RULE) {
+                        onOpenSplitRules()
+                    }
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.label_tunnel_mode),
+                    color = c.textSecondary,
+                    fontSize = 13.sp,
+                )
+                if (snapshot.tunnelMode == MobileTunnelMode.RULE) {
+                    val enabledCount = snapshot.splitRules.count { it.enabled }
+                    val defaultAction = when (snapshot.splitDefaultAction) {
+                        MobileProxyMode.PROXY -> "Proxy"
+                        MobileProxyMode.BLOCK -> "Block"
+                        else -> "Direct"
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mode_rule),
+                            color = c.textPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        StannumTagMuted(stringResource(R.string.conn_route_summary, enabledCount, defaultAction))
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = c.textTertiary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                } else {
                     Text(
-                        text = if (snapshot.tunnelMode == MobileTunnelMode.RULE) {
-                            stringResource(R.string.mode_rule)
-                        } else {
-                            stringResource(R.string.mode_global)
-                        },
+                        text = stringResource(R.string.mode_global),
                         color = c.textPrimary,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    if (snapshot.tunnelMode == MobileTunnelMode.RULE) {
-                        val enabledCount = snapshot.splitRules.count { it.enabled }
-                        val defaultLbl = if (snapshot.splitDefaultAction == MobileProxyMode.PROXY) "Proxy" else "Direct"
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(c.subtle)
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        ) {
-                            TabularMonoText(
-                                text = "$enabledCount · $defaultLbl",
-                                color = c.textSecondary,
-                                style = TextStyle(fontSize = 12.sp),
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = c.textTertiary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
                 }
             }
         }
 
-        // 3-Part Telemetry Card (Speed / Session Total / Remaining Quota)
-        InsetGroupedCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 14.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // Desktop .conn-telemetry Card (arrow badges + responsive 3-col / 2+1 grid)
+        val upRate = formatRateParts(if (online) snapshot.upKbps else 0.0)
+        val downRate = formatRateParts(if (online) snapshot.downKbps else 0.0)
+        val upTotal = formatTotalParts(if (online) snapshot.upBytes else 0uL)
+        val downTotal = formatTotalParts(if (online) snapshot.downBytes else 0uL)
+        val isInfTraffic = snapshot.unlimitedTraffic || snapshot.remainingBytes > INFINITE_TRAFFIC_THRESHOLD
+        val remainColor = when {
+            snapshot.remainingBytes <= 0 -> c.danger
+            snapshot.remainingBytes < 1024L * 1024L * 1024L -> c.warning
+            else -> c.textPrimary
+        }
+
+        StannumCard {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
             ) {
-                TelemetryColumn(
-                    title = stringResource(R.string.conn_telemetry_rate),
-                    upText = formatRate(if (online) snapshot.upKbps else 0.0),
-                    downText = formatRate(if (online) snapshot.downKbps else 0.0),
-                    modifier = Modifier.weight(1f),
-                )
-                VerticalDivider(modifier = Modifier.height(52.dp), thickness = 0.5.dp, color = c.rowDivider)
-                TelemetryColumn(
-                    title = stringResource(R.string.conn_telemetry_total),
-                    upText = formatBytes(if (online) snapshot.upBytes else 0uL),
-                    downText = formatBytes(if (online) snapshot.downBytes else 0uL),
-                    modifier = Modifier.weight(1f),
-                )
-                VerticalDivider(modifier = Modifier.height(52.dp), thickness = 0.5.dp, color = c.rowDivider)
-                Column(
-                    modifier = Modifier.weight(0.95f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.label_quota),
-                        color = c.textTertiary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                    )
-                    if (snapshot.unlimitedTraffic || snapshot.remainingBytes > INFINITE_TRAFFIC_THRESHOLD) {
-                        Icon(
-                            imageVector = Icons.Rounded.AllInclusive,
-                            contentDescription = stringResource(R.string.common_unlimited),
-                            tint = c.brand,
-                            modifier = Modifier.size(22.dp),
+                if (maxWidth >= 500.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TelemetryBlock(
+                            title = stringResource(R.string.conn_telemetry_rate),
+                            upParts = upRate,
+                            downParts = downRate,
+                            modifier = Modifier.weight(1f),
                         )
-                    } else {
-                        val color = when {
-                            snapshot.remainingBytes <= 0 -> c.danger
-                            snapshot.remainingBytes < 1024L * 1024L * 1024L -> c.warning
-                            else -> c.textPrimary
+                        VerticalDivider(
+                            modifier = Modifier.height(64.dp).padding(horizontal = 14.dp),
+                            thickness = 1.dp,
+                            color = c.rowDivider,
+                        )
+                        TelemetryBlock(
+                            title = stringResource(R.string.conn_telemetry_total),
+                            upParts = upTotal,
+                            downParts = downTotal,
+                            modifier = Modifier.weight(1f),
+                        )
+                        VerticalDivider(
+                            modifier = Modifier.height(64.dp).padding(horizontal = 14.dp),
+                            thickness = 1.dp,
+                            color = c.rowDivider,
+                        )
+                        Column(
+                            modifier = Modifier.weight(0.85f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.label_quota),
+                                color = c.textTertiary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            RemainingQuotaValue(isInfTraffic, snapshot.remainingBytes, remainColor)
                         }
-                        TabularMonoText(
-                            text = formatSignedBytes(snapshot.remainingBytes),
-                            color = color,
-                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TelemetryBlock(
+                                title = stringResource(R.string.conn_telemetry_rate),
+                                upParts = upRate,
+                                downParts = downRate,
+                                modifier = Modifier.weight(1f),
+                            )
+                            VerticalDivider(
+                                modifier = Modifier.height(60.dp).padding(horizontal = 12.dp),
+                                thickness = 1.dp,
+                                color = c.rowDivider,
+                            )
+                            TelemetryBlock(
+                                title = stringResource(R.string.conn_telemetry_total),
+                                upParts = upTotal,
+                                downParts = downTotal,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        HorizontalDivider(thickness = 1.dp, color = c.rowDivider)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.label_quota),
+                                color = c.textTertiary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            RemainingQuotaValue(isInfTraffic, snapshot.remainingBytes, remainColor)
+                        }
                     }
                 }
             }
@@ -393,34 +533,126 @@ fun ConnectionTab(
 }
 
 @Composable
-private fun TelemetryColumn(
+private fun RemainingQuotaValue(
+    isInfinite: Boolean,
+    remainingBytes: Long,
+    color: Color,
+) {
+    val c = LocalStannumColors.current
+    if (isInfinite) {
+        Icon(
+            imageVector = Icons.Rounded.AllInclusive,
+            contentDescription = stringResource(R.string.common_unlimited),
+            tint = c.textPrimary,
+            modifier = Modifier.size(25.dp),
+        )
+    } else {
+        val parts = formatSignedParts(remainingBytes)
+        Row(verticalAlignment = Alignment.Bottom) {
+            TabularMonoText(
+                text = parts.first,
+                color = color,
+                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = parts.second,
+                color = c.textTertiary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 1.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TelemetryBlock(
     title: String,
-    upText: String,
-    downText: String,
+    upParts: Pair<String, String>,
+    downParts: Pair<String, String>,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStannumColors.current
-    Column(
-        modifier = modifier.padding(horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = title,
+            color = c.textTertiary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        MetricDirRow(
+            isUp = true,
+            label = stringResource(R.string.conn_up),
+            num = upParts.first,
+            unit = upParts.second,
+        )
+        MetricDirRow(
+            isUp = false,
+            label = stringResource(R.string.conn_down),
+            num = downParts.first,
+            unit = downParts.second,
+        )
+    }
+}
+
+@Composable
+private fun MetricDirRow(
+    isUp: Boolean,
+    label: String,
+    num: String,
+    unit: String,
+) {
+    val c = LocalStannumColors.current
+    val badgeBg = if (isUp) c.brandSoft else c.successBg
+    val badgeFg = if (isUp) c.brand else c.success
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, color = c.textTertiary, fontSize = 12.sp, maxLines = 1)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Icon(Icons.Rounded.ArrowUpward, contentDescription = null, tint = c.brand, modifier = Modifier.size(12.dp))
-            TabularMonoText(upText, color = c.textPrimary, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(17.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isUp) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                    contentDescription = null,
+                    tint = badgeFg,
+                    modifier = Modifier.size(11.dp),
+                )
+            }
+            Text(text = label, color = c.textSecondary, fontSize = 12.sp)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Icon(Icons.Rounded.ArrowDownward, contentDescription = null, tint = c.success, modifier = Modifier.size(12.dp))
-            TabularMonoText(downText, color = c.textPrimary, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium))
+        Row(verticalAlignment = Alignment.Bottom) {
+            TabularMonoText(
+                text = num,
+                color = c.textPrimary,
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                text = unit,
+                color = c.textTertiary,
+                fontSize = 10.5.sp,
+                modifier = Modifier.padding(bottom = 0.5.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun CopyableRow(
+private fun InfoKvCopyRow(
     label: String,
     value: String,
+    muted: Boolean,
     canCopy: Boolean,
     onCopy: () -> Unit,
 ) {
@@ -428,47 +660,33 @@ private fun CopyableRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = if (canCopy) 6.dp else 16.dp, top = 8.dp, bottom = 8.dp),
+            .height(44.dp)
+            .padding(start = 18.dp, end = if (canCopy) 10.dp else 18.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = c.textSecondary, fontSize = 13.5.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text = label, color = c.textSecondary, fontSize = 13.sp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             TabularMonoText(
                 text = value,
-                color = if (canCopy) c.textPrimary else c.textTertiary,
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                color = if (muted) c.textTertiary else c.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
             )
             if (canCopy) {
-                IconButton(onClick = onCopy, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = stringResource(R.string.common_copy),
-                        tint = c.textTertiary,
-                        modifier = Modifier.size(15.dp),
-                    )
-                }
+                DesktopIconButton(
+                    icon = Icons.Outlined.ContentCopy,
+                    contentDescription = stringResource(R.string.common_copy),
+                    size = 26.dp,
+                    iconSize = 14.dp,
+                    onClick = onCopy,
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun SimpleMonoRow(label: String, value: String) {
-    val c = LocalStannumColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = c.textSecondary, fontSize = 13.5.sp)
-        TabularMonoText(
-            text = value,
-            color = c.textPrimary,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-        )
     }
 }
 
@@ -480,26 +698,32 @@ internal fun formatDuration(uptimeSec: ULong): String {
     return "%02d:%02d:%02d".format(h, m, s)
 }
 
-internal fun formatRate(kbps: Double): String =
-    if (kbps >= 1024.0) "%.2f MB/s".format(kbps / 1024.0) else "%.1f KB/s".format(kbps)
+internal fun formatRateParts(kbps: Double): Pair<String, String> =
+    if (kbps >= 1024.0) "%.2f".format(kbps / 1024.0) to "MB/s"
+    else "%.1f".format(kbps) to "KB/s"
 
-internal fun formatBytes(bytes: ULong): String {
+internal fun formatTotalParts(bytes: ULong): Pair<String, String> {
     val v = bytes.toDouble()
     return when {
-        v >= 1024 * 1024 * 1024 -> "%.2f GB".format(v / (1024 * 1024 * 1024))
-        v >= 1024 * 1024 -> "%.1f MB".format(v / (1024 * 1024))
-        else -> "%.0f KB".format(v / 1024)
+        v >= 1024.0 * 1024 * 1024 -> "%.2f".format(v / (1024.0 * 1024 * 1024)) to "GB"
+        v >= 1024.0 * 1024 -> "%.2f".format(v / (1024.0 * 1024)) to "MB"
+        else -> "%.1f".format(v / 1024.0) to "KB"
+    }
+}
+
+internal fun formatSignedParts(bytes: Long): Pair<String, String> {
+    val sign = if (bytes < 0) "-" else ""
+    val v = kotlin.math.abs(bytes.toDouble())
+    return when {
+        v >= 1024.0 * 1024 * 1024 * 1024 * 1024 -> "$sign%.2f".format(v / (1024.0 * 1024 * 1024 * 1024 * 1024)) to "PB"
+        v >= 1024.0 * 1024 * 1024 * 1024 -> "$sign%.2f".format(v / (1024.0 * 1024 * 1024 * 1024)) to "TB"
+        v >= 1024.0 * 1024 * 1024 -> "$sign%.2f".format(v / (1024.0 * 1024 * 1024)) to "GB"
+        v >= 1024.0 * 1024 -> "$sign%.2f".format(v / (1024.0 * 1024)) to "MB"
+        else -> "$sign%.1f".format(v / 1024.0) to "KB"
     }
 }
 
 internal fun formatSignedBytes(bytes: Long): String {
-    val sign = if (bytes < 0) "-" else ""
-    val v = kotlin.math.abs(bytes.toDouble())
-    return when {
-        v >= 1024.0 * 1024 * 1024 * 1024 * 1024 -> "$sign%.2f PB".format(v / (1024.0 * 1024 * 1024 * 1024 * 1024))
-        v >= 1024.0 * 1024 * 1024 * 1024 -> "$sign%.2f TB".format(v / (1024.0 * 1024 * 1024 * 1024))
-        v >= 1024.0 * 1024 * 1024 -> "$sign%.2f GB".format(v / (1024.0 * 1024 * 1024))
-        v >= 1024.0 * 1024 -> "$sign%.1f MB".format(v / (1024.0 * 1024))
-        else -> "$sign%.0f KB".format(v / 1024.0)
-    }
+    val p = formatSignedParts(bytes)
+    return "${p.first} ${p.second}"
 }

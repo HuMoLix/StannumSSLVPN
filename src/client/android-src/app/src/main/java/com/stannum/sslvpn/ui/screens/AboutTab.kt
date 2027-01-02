@@ -2,28 +2,24 @@ package com.stannum.sslvpn.ui.screens
 
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -46,12 +43,17 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.stannum.sslvpn.R
 import com.stannum.sslvpn.data.StannumRepository
+import com.stannum.sslvpn.ui.components.DesktopDangerSoftButton
+import com.stannum.sslvpn.ui.components.DesktopDangerSolidButton
+import com.stannum.sslvpn.ui.components.DesktopIconButton
+import com.stannum.sslvpn.ui.components.DesktopPrimaryButton
+import com.stannum.sslvpn.ui.components.DesktopSecondaryButton
 import com.stannum.sslvpn.ui.components.GroupSectionLabel
-import com.stannum.sslvpn.ui.components.HoldToConfirmButton
 import com.stannum.sslvpn.ui.components.IconTile
 import com.stannum.sslvpn.ui.components.InsetDivider
-import com.stannum.sslvpn.ui.components.InsetGroupedCard
-import com.stannum.sslvpn.ui.components.PrimaryActionButton
+import com.stannum.sslvpn.ui.components.StannumCard
+import com.stannum.sslvpn.ui.components.StannumDialog
+import com.stannum.sslvpn.ui.components.StannumTextField
 import com.stannum.sslvpn.ui.components.TabularMonoText
 import com.stannum.sslvpn.ui.components.ToastTone
 import com.stannum.sslvpn.ui.theme.IconTileTone
@@ -74,98 +76,127 @@ fun AboutTab(
     val uriHandler = LocalUriHandler.current
     val updateCheck by repository.updateCheck.collectAsState()
     var checkingUpdate by remember { mutableStateOf(false) }
+    var unbindDialogOpen by remember { mutableStateOf(false) }
 
     val copiedToast = stringResource(R.string.toast_copied)
     val unboundToast = stringResource(R.string.toast_unbound)
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             text = stringResource(R.string.tab_about),
             color = c.textPrimary,
-            fontSize = 22.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.44).sp,
+            letterSpacing = (-0.4).sp,
         )
 
-        // Version Group
+        // Version Info Group (.about-group)
         Column {
             GroupSectionLabel(stringResource(R.string.about_group_version))
-            InsetGroupedCard {
+            StannumCard {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(stringResource(R.string.label_version), color = c.textSecondary, fontSize = 12.5.sp)
+                    Text(
+                        text = stringResource(R.string.label_version),
+                        color = c.textSecondary,
+                        fontSize = 13.sp,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         TabularMonoText(
                             text = snapshot.appVersion,
                             color = c.textPrimary,
-                            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
                         )
-                    }
-                    OutlinedButton(
-                        enabled = !checkingUpdate,
-                        shape = RoundedCornerShape(8.dp),
-                        onClick = {
-                            checkingUpdate = true
-                            scope.launch {
-                                repository.checkUpdate()
-                                checkingUpdate = false
-                            }
-                        },
-                    ) {
-                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.action_check_update), fontSize = 12.sp)
+                        DesktopSecondaryButton(
+                            text = stringResource(R.string.action_check_update),
+                            compact = true,
+                            loading = checkingUpdate,
+                            enabled = !checkingUpdate,
+                            onClick = {
+                                checkingUpdate = true
+                                scope.launch {
+                                    repository.checkUpdate()
+                                    checkingUpdate = false
+                                }
+                            },
+                        )
                     }
                 }
                 InsetDivider()
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(start = 18.dp, end = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.label_build_hash), color = c.textSecondary, fontSize = 13.5.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.label_build_hash),
+                        color = c.textSecondary,
+                        fontSize = 13.sp,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         TabularMonoText(
-                            text = snapshot.buildHash.take(16),
+                            text = snapshot.buildHash.take(20),
                             color = c.textPrimary,
-                            style = TextStyle(fontSize = 12.5.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
                         )
-                        IconButton(
+                        DesktopIconButton(
+                            icon = Icons.Outlined.ContentCopy,
+                            contentDescription = stringResource(R.string.common_copy),
+                            size = 26.dp,
+                            iconSize = 14.dp,
                             onClick = {
                                 clipboard.setText(AnnotatedString(snapshot.buildHash))
                                 repository.showToast(copiedToast, ToastTone.SUCCESS)
                             },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(15.dp))
-                        }
+                        )
                     }
                 }
                 InsetDivider()
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.about_runtime), color = c.textSecondary, fontSize = 13.5.sp)
+                    Text(
+                        text = stringResource(R.string.about_runtime),
+                        color = c.textSecondary,
+                        fontSize = 13.sp,
+                    )
                     TabularMonoText(
                         text = "Android ${Build.VERSION.RELEASE} · ${Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"}",
                         color = c.textPrimary,
-                        style = TextStyle(fontSize = 12.5.sp),
+                        style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
                     )
                 }
             }
         }
 
-        // Diagnostics Group
+        // Diagnostics Group (1:1 AboutView.vue)
         Column {
             GroupSectionLabel(stringResource(R.string.about_group_diag))
-            InsetGroupedCard {
-                SettingsSwitchRow(
-                    icon = Icons.Rounded.BugReport,
+            StannumCard {
+                DesktopSwitchSettingRow(
+                    icon = Icons.Outlined.BugReport,
                     tone = IconTileTone.SLATE,
                     title = stringResource(R.string.about_debug_mode),
                     subtitle = stringResource(R.string.about_debug_mode_desc),
@@ -174,23 +205,36 @@ fun AboutTab(
                 )
                 InsetDivider(hasIconTile = true)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f),
                     ) {
-                        IconTile(Icons.Rounded.Description, IconTileTone.BLUE)
+                        IconTile(Icons.Outlined.Download, IconTileTone.BLUE)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.action_export_logs), color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text(stringResource(R.string.about_logs_desc), color = c.textTertiary, fontSize = 12.sp)
+                            Text(
+                                text = stringResource(R.string.action_export_logs),
+                                color = c.textPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = stringResource(R.string.about_logs_desc),
+                                color = c.textTertiary,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                            )
                         }
                     }
-                    OutlinedButton(
-                        shape = RoundedCornerShape(8.dp),
+                    DesktopPrimaryButton(
+                        text = stringResource(R.string.about_export_now),
+                        compact = true,
                         onClick = {
                             scope.launch {
                                 repository.exportLogs().onSuccess { path ->
@@ -215,52 +259,133 @@ fun AboutTab(
                                 }
                             }
                         },
-                    ) {
-                        Text(stringResource(R.string.common_share), fontSize = 12.sp)
-                    }
+                    )
                 }
                 InsetDivider(hasIconTile = true)
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconTile(Icons.Rounded.PhoneAndroid, IconTileTone.RED)
+                        IconTile(Icons.Outlined.Devices, IconTileTone.RED)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.about_device_binding), color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            TabularMonoText(
-                                text = "${snapshot.machineId.take(20)}… · ${snapshot.unbindRemaining}/${snapshot.unbindQuota}",
+                            Text(
+                                text = stringResource(R.string.about_device_binding),
+                                color = c.textPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.about_device_binding_desc,
+                                    snapshot.unbindQuota.toInt(),
+                                    snapshot.unbindRemaining.toInt(),
+                                ),
                                 color = c.textTertiary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(fontSize = 12.sp),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
                             )
                         }
                     }
-                    HoldToConfirmButton(
-                        label = stringResource(R.string.about_unbind_hold),
-                        holdingLabel = stringResource(R.string.about_unbind_holding),
+                    DesktopDangerSoftButton(
+                        text = stringResource(R.string.about_unbind_btn),
+                        compact = true,
                         enabled = snapshot.deviceBound && snapshot.unbindRemaining > 0u,
-                        onConfirmed = {
-                            onDisconnectBeforeUnbind()
-                            scope.launch {
-                                val res = repository.unbindDevice()
-                                if (res.isSuccess) {
-                                    repository.showToast(unboundToast, ToastTone.SUCCESS)
-                                }
-                            }
-                        },
+                        onClick = { unbindDialogOpen = true },
                     )
                 }
             }
         }
     }
 
+    // Desktop UnbindDeviceModal.vue confirmation dialog with typed phrase
+    if (unbindDialogOpen) {
+        val confirmPhrase = stringResource(R.string.unbind_confirm_phrase)
+        var phraseInput by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        val matched = phraseInput.trim() == confirmPhrase
+
+        StannumDialog(
+            title = stringResource(R.string.unbind_title),
+            dismissible = !busy,
+            onDismiss = { unbindDialogOpen = false },
+            footer = {
+                DesktopSecondaryButton(
+                    text = stringResource(R.string.common_cancel),
+                    enabled = !busy,
+                    compact = true,
+                    onClick = { unbindDialogOpen = false },
+                )
+                DesktopDangerSolidButton(
+                    text = confirmPhrase,
+                    enabled = matched && !busy,
+                    loading = busy,
+                    height = 30.dp,
+                    onClick = {
+                        busy = true
+                        onDisconnectBeforeUnbind()
+                        scope.launch {
+                            val res = repository.unbindDevice()
+                            busy = false
+                            if (res.isSuccess) {
+                                unbindDialogOpen = false
+                                repository.showToast(unboundToast, ToastTone.SUCCESS)
+                            }
+                        }
+                    },
+                )
+            },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.dangerBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = c.danger,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.unbind_limit, snapshot.unbindQuota.toInt()),
+                    color = c.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            Text(
+                text = stringResource(R.string.unbind_desc, confirmPhrase),
+                color = c.textSecondary,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+            )
+            StannumTextField(
+                value = phraseInput,
+                onValueChange = { phraseInput = it },
+                placeholder = stringResource(R.string.unbind_placeholder, confirmPhrase),
+                compact = true,
+                enabled = !busy,
+            )
+        }
+    }
+
     updateCheck?.let { check ->
-        UpdateSheet(
+        UpdateDialog(
             check = check,
             onOpenRelease = { url -> runCatching { uriHandler.openUri(url) } },
             onDismiss = { repository.clearUpdateCheck() },
@@ -268,64 +393,71 @@ fun AboutTab(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UpdateSheet(
+fun UpdateDialog(
     check: MobileUpdateCheck,
     onOpenRelease: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = LocalStannumColors.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.update_title), color = c.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text(check.message, color = c.textSecondary, fontSize = 13.5.sp)
-            InsetGroupedCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(R.string.label_version), color = c.textSecondary, fontSize = 13.sp)
-                    TabularMonoText(check.currentVersion, color = c.textPrimary, style = TextStyle(fontSize = 13.sp))
-                }
-                InsetDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(R.string.update_required_version), color = c.textSecondary, fontSize = 13.sp)
-                    TabularMonoText(check.requiredVersion, color = c.brand, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
-                }
-                InsetDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(R.string.update_server_version), color = c.textSecondary, fontSize = 13.sp)
-                    TabularMonoText(check.serverVersion, color = c.textPrimary, style = TextStyle(fontSize = 13.sp))
-                }
-            }
+    StannumDialog(
+        title = stringResource(R.string.update_title),
+        onDismiss = onDismiss,
+        footer = {
             if (check.hasUpdate) {
-                PrimaryActionButton(
+                DesktopSecondaryButton(
+                    text = stringResource(R.string.common_close),
+                    compact = true,
+                    onClick = onDismiss,
+                )
+                DesktopPrimaryButton(
                     text = stringResource(R.string.update_open_release),
-                    modifier = Modifier.fillMaxWidth(),
+                    compact = true,
                     onClick = { onOpenRelease(check.releaseUrl) },
                 )
             } else {
-                PrimaryActionButton(
+                DesktopPrimaryButton(
                     text = stringResource(R.string.common_close),
-                    modifier = Modifier.fillMaxWidth(),
+                    compact = true,
                     onClick = onDismiss,
                 )
             }
-            Spacer(Modifier.height(14.dp))
+        },
+    ) {
+        Text(
+            text = check.message,
+            color = c.textSecondary,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+        )
+        StannumCard(cornerRadius = 10.dp) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                UpdateMetaRow(stringResource(R.string.label_version), check.currentVersion, c.textPrimary)
+                InsetDivider()
+                UpdateMetaRow(stringResource(R.string.update_required_version), check.requiredVersion, c.brand)
+                InsetDivider()
+                UpdateMetaRow(stringResource(R.string.update_server_version), check.serverVersion, c.textPrimary)
+            }
         }
+    }
+}
+
+@Composable
+private fun UpdateMetaRow(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color) {
+    val c = LocalStannumColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = c.textTertiary, fontSize = 12.5.sp)
+        TabularMonoText(
+            text = value,
+            color = valueColor,
+            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+        )
     }
 }
