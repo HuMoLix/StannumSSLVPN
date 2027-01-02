@@ -114,30 +114,38 @@ jobs:
           - platform_key: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
-            arch_label: x64
+            platform_os: windows
+            arch_label: x86-64
             bundle_subdir: nsis
             updater_ext: -setup.exe
+            out_updater_ext: .exe
             extra_exts: ''
           - platform_key: darwin-aarch64
             os: macos-latest
             target: aarch64-apple-darwin
-            arch_label: aarch64
+            platform_os: macos
+            arch_label: arm-64
             bundle_subdir: macos
             updater_ext: .app.tar.gz
+            out_updater_ext: .app.tar.gz
             extra_exts: .dmg
           - platform_key: darwin-x86_64
             os: macos-latest
             target: x86_64-apple-darwin
-            arch_label: x64
+            platform_os: macos
+            arch_label: x86-64
             bundle_subdir: macos
             updater_ext: .app.tar.gz
+            out_updater_ext: .app.tar.gz
             extra_exts: .dmg
           - platform_key: linux-x86_64
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            arch_label: amd64
+            platform_os: linux
+            arch_label: x86-64
             bundle_subdir: appimage
             updater_ext: .AppImage
+            out_updater_ext: .AppImage
             extra_exts: .deb
 
     runs-on: ${{ matrix.os }}
@@ -261,10 +269,12 @@ jobs:
       - name: Collect signed release assets
         env:
           PLATFORM_KEY: ${{ matrix.platform_key }}
+          PLATFORM_OS: ${{ matrix.platform_os }}
           TARGET: ${{ matrix.target }}
           ARCH_LABEL: ${{ matrix.arch_label }}
           BUNDLE_SUBDIR: ${{ matrix.bundle_subdir }}
           UPDATER_EXT: ${{ matrix.updater_ext }}
+          OUT_UPDATER_EXT: ${{ matrix.out_updater_ext }}
           EXTRA_EXTS: ${{ matrix.extra_exts }}
           VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
           SEMVER: ${{ needs.prepare.outputs.semver }}
@@ -303,8 +313,10 @@ jobs:
           }
 
           const tag = process.env.VERSION_TAG;
+          const platformOs = process.env.PLATFORM_OS;
           const arch = process.env.ARCH_LABEL;
-          const normalizedUpdaterName = `Stannum.SSLVPN_${tag}_${arch}${updaterExt}`;
+          const outUpdaterExt = process.env.OUT_UPDATER_EXT || updaterExt;
+          const normalizedUpdaterName = `Stannum.SSLVPN_${tag}_client_${platformOs}_${arch}${outUpdaterExt}`;
           fs.copyFileSync(artifactPath, path.join(outDir, normalizedUpdaterName));
           fs.copyFileSync(sigPath, path.join(outDir, `${normalizedUpdaterName}.sig`));
 
@@ -312,7 +324,7 @@ jobs:
           for (const ext of extraExts) {
             const matches = allFiles.filter((f) => f.endsWith(ext) && !f.endsWith('.sig'));
             for (const filePath of matches) {
-              const normalizedExtraName = `Stannum.SSLVPN_${tag}_${arch}${ext}`;
+              const normalizedExtraName = `Stannum.SSLVPN_${tag}_client_${platformOs}_${arch}${ext}`;
               fs.copyFileSync(filePath, path.join(outDir, normalizedExtraName));
             }
           }
@@ -343,17 +355,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform_key: linux-amd64
+          - platform_key: linux_x86-64
+            platform_os: linux
+            arch_label: x86-64
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             archive_ext: tar.gz
             bin_ext: ''
-          - platform_key: linux-arm64
+          - platform_key: linux_arm-64
+            platform_os: linux
+            arch_label: arm-64
             os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             archive_ext: tar.gz
             bin_ext: ''
-          - platform_key: windows-amd64
+          - platform_key: windows_x86-64
+            platform_os: windows
+            arch_label: x86-64
             os: windows-latest
             target: x86_64-pc-windows-msvc
             archive_ext: zip
@@ -422,6 +440,8 @@ jobs:
         env:
           VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
           PLATFORM_KEY: ${{ matrix.platform_key }}
+          PLATFORM_OS: ${{ matrix.platform_os }}
+          ARCH_LABEL: ${{ matrix.arch_label }}
           TARGET: ${{ matrix.target }}
           ARCHIVE_EXT: ${{ matrix.archive_ext }}
           BIN_EXT: ${{ matrix.bin_ext }}
@@ -440,7 +460,7 @@ jobs:
             chmod +x "${STAGE}/stannum-api" "${STAGE}/stannum-worker"
           fi
 
-          ARCHIVE_NAME="stannum-server_${VERSION_TAG}_${PLATFORM_KEY}.${ARCHIVE_EXT}"
+          ARCHIVE_NAME="Stannum.SSLVPN_${VERSION_TAG}_server_${PLATFORM_OS}_${ARCH_LABEL}.${ARCHIVE_EXT}"
           if [ "$ARCHIVE_EXT" = "tar.gz" ]; then
             tar -czf "${OUT}/${ARCHIVE_NAME}" -C "$STAGE" .
           else
@@ -590,6 +610,27 @@ jobs:
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" publish-assets/* --clobber --repo "$REPO"
             gh release edit "$TAG" --repo "$REPO" --title "Stannum SSLVPN $TAG" --notes-file release-notes.md
+            node <<'EOF'
+            const { execFileSync } = require('node:child_process');
+            const fs = require('node:fs');
+            const keep = new Set(fs.readdirSync('publish-assets'));
+            const raw = execFileSync(
+              'gh',
+              ['release', 'view', process.env.TAG, '--repo', process.env.REPO, '--json', 'assets'],
+              { encoding: 'utf8' },
+            );
+            const { assets } = JSON.parse(raw);
+            for (const asset of assets) {
+              if (!keep.has(asset.name)) {
+                console.log(`Pruning stale asset: ${asset.name}`);
+                execFileSync(
+                  'gh',
+                  ['release', 'delete-asset', process.env.TAG, asset.name, '--yes', '--repo', process.env.REPO],
+                  { stdio: 'inherit' },
+                );
+              }
+            }
+            EOF
           else
             EXTRA_FLAGS=()
             if [ "$IS_PRERELEASE" = "true" ]; then EXTRA_FLAGS+=(--prerelease); fi

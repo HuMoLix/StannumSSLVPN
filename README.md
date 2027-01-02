@@ -122,13 +122,13 @@ All signed client installers and prebuilt server archives are published on [**Gi
 ### Client Installation & Updates
 
 - **Windows (`x64`)**:
-  - Download `Stannum.SSLVPN_<TAG>_x64-setup.exe` and run the NSIS installer (embeds `wintun.dll` automatically and creates writable `data/`, `logs/`, `langs/`, and `certs/` folders beside the executable).
+  - Download `Stannum.SSLVPN_<TAG>_client_windows_x86-64.exe` and run the NSIS installer (embeds `wintun.dll` automatically and creates writable `data/`, `logs/`, `langs/`, and `certs/` folders beside the executable).
   - **Updating**: Built-in updater checks `/api/update/version` on the server first. If the required version differs, it downloads from GitHub Releases and automatically falls back to the server's `/api/update/download` endpoint if GitHub times out after 10 seconds.
-- **Linux (`amd64`)**:
-  - Download `Stannum.SSLVPN_<TAG>_amd64.deb` (`sudo dpkg -i Stannum.SSLVPN_<TAG>_amd64.deb`) or make `Stannum.SSLVPN_<TAG>_amd64.AppImage` executable (`chmod +x ...`).
+- **Linux (`x86-64`)**:
+  - Download `Stannum.SSLVPN_<TAG>_client_linux_x86-64.deb` (`sudo dpkg -i Stannum.SSLVPN_<TAG>_client_linux_x86-64.deb`) or make `Stannum.SSLVPN_<TAG>_client_linux_x86-64.AppImage` executable (`chmod +x ...`).
   - **Updating**: Replace with the newer `.deb` / `.AppImage` matching the server's `required_client_version`.
-- **macOS (`arm64` Apple Silicon / `x64` Intel)**:
-  - Download `Stannum.SSLVPN_<TAG>_aarch64.dmg` (or `_x64.dmg`) and drag **Stannum SSLVPN** into `/Applications`.
+- **macOS (`arm-64` Apple Silicon / `x86-64` Intel)**:
+  - Download `Stannum.SSLVPN_<TAG>_client_macos_arm-64.dmg` (or `x86-64.dmg`) and drag **Stannum SSLVPN** into `/Applications`.
   - **Updating**: Install the new `.dmg` matching the server's `required_client_version`, or use the signed `.app.tar.gz` updater bundle.
 - **Android**:
   - Open `src/client/android-src/` in Android Studio or run `scripts/build-android.ps1` with JDK, Android SDK/NDK, and `cargo-ndk` installed to compile the APK sharing `stannum-core` via UniFFI.
@@ -137,15 +137,15 @@ All signed client installers and prebuilt server archives are published on [**Gi
 
 ## Quick Start
 
-Prebuilt server archives (`stannum-server_<TAG>_linux-amd64.tar.gz`, `linux-arm64.tar.gz`, and `windows-amd64.zip`) are built directly by GitHub Actions — **no Rust compiler is required on the target server**.
+Prebuilt server archives (`Stannum.SSLVPN_<TAG>_server_linux_x86-64.tar.gz`, `linux_arm-64.tar.gz`, and `windows_x86-64.zip`) are built directly by GitHub Actions — **no Rust compiler is required on the target server**.
 
 ### 1. Download & Extract Server Binary (Linux)
 
 ```bash
 VERSION_TAG="<RELEASE_TAG>"   # e.g. v202701021952a
-ARCH="linux-amd64"            # or linux-arm64
+ARCH="x86-64"                 # or arm-64
 BASE_URL="https://github.com/HuMoLix/StannumSSLVPN/releases/download/${VERSION_TAG}"
-ARCHIVE="stannum-server_${VERSION_TAG}_${ARCH}.tar.gz"
+ARCHIVE="Stannum.SSLVPN_${VERSION_TAG}_server_linux_${ARCH}.tar.gz"
 
 curl -fL "${BASE_URL}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
 curl -fL "${BASE_URL}/${ARCHIVE}.sha256" -o "/tmp/${ARCHIVE}.sha256"
@@ -248,7 +248,7 @@ sudo journalctl -u stannum-api -n 50 --no-pager
 
 On first boot with an empty SQLite database, `stannum-api` generates a random 16-character bootstrap password for `admin` and prints it **once** in the journal along with the certificate `SPKI_SHA256`. Launch the client, enter `<JUMP_HOST_IP>:4433`, confirm the certificate in the **Certificate Verification** dialog, and sign in.
 
-*(Windows Server users can extract `stannum-server_<TAG>_windows-amd64.zip`, open ports `4433/TCP+UDP`, enable `IPEnableRouter = 1`, and run `stannum-api.exe --config server.toml` as Administrator.)*
+*(Windows Server users can extract `Stannum.SSLVPN_<TAG>_server_windows_x86-64.zip`, open ports `4433/TCP+UDP`, enable `IPEnableRouter = 1`, and run `stannum-api.exe --config server.toml` as Administrator.)*
 
 ---
 

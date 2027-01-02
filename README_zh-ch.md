@@ -121,14 +121,14 @@ flowchart LR
 
 ### 客户端安装与更新方式
 
-- **Windows（`x64`）**：
-  - 下载 `Stannum.SSLVPN_<TAG>_x64-setup.exe` 并运行安装（MSVC 版内嵌 `wintun.dll`，自动在安装目录下创建并授权 `data/`、`logs/`、`langs/`、`certs/`）。
+- **Windows（`x86-64`）**：
+  - 下载 `Stannum.SSLVPN_<TAG>_client_windows_x86-64.exe` 并运行安装（MSVC 版内嵌 `wintun.dll`，自动在安装目录下创建并授权 `data/`、`logs/`、`langs/`、`certs/`）。
   - **更新**：内置更新器优先请求服务端 `/api/update/version`；需要升级/回退时优先从 GitHub 下载，若 10 秒超时则自动切换至服务端 `/api/update/download` 回落下载。
-- **Linux（`amd64`）**：
-  - 下载并安装 `Stannum.SSLVPN_<TAG>_amd64.deb`（`sudo dpkg -i Stannum.SSLVPN_<TAG>_amd64.deb`），或赋予 `Stannum.SSLVPN_<TAG>_amd64.AppImage` 可执行权限后运行。
+- **Linux（`x86-64`）**：
+  - 下载并安装 `Stannum.SSLVPN_<TAG>_client_linux_x86-64.deb`（`sudo dpkg -i Stannum.SSLVPN_<TAG>_client_linux_x86-64.deb`），或赋予 `Stannum.SSLVPN_<TAG>_client_linux_x86-64.AppImage` 可执行权限后运行。
   - **更新**：下载与服务端 `required_client_version` 对应的新版本 `.deb` / `.AppImage` 覆盖安装。
-- **macOS（`arm64` Apple Silicon / `x64` Intel）**：
-  - 下载 `Stannum.SSLVPN_<TAG>_aarch64.dmg`（或 `_x64.dmg`），将 **Stannum SSLVPN** 拖入 `/Applications`。
+- **macOS（`arm-64` Apple Silicon / `x86-64` Intel）**：
+  - 下载 `Stannum.SSLVPN_<TAG>_client_macos_arm-64.dmg`（或 `x86-64.dmg`），将 **Stannum SSLVPN** 拖入 `/Applications`。
   - **更新**：安装与服务端版本匹配的 `.dmg`，或通过签名 `.app.tar.gz` 更新包升级。
 - **Android**：
   - 在配置了 JDK、Android SDK/NDK 与 `cargo-ndk` 的环境下执行 `scripts/build-android.ps1` 或通过 Android Studio 打开 `src/client/android-src/` 构建 APK。
@@ -137,15 +137,15 @@ flowchart LR
 
 ## 快速开始
 
-GitHub Actions 会为每个标签直接发布预编译服务端归档（`linux-amd64`、`linux-arm64`、`windows-amd64`），**目标服务器无需安装 Rust 编译环境**。
+GitHub Actions 会为每个标签直接发布预编译服务端归档（`linux_x86-64`、`linux_arm-64`、`windows_x86-64`），**目标服务器无需安装 Rust 编译环境**。
 
 ### 1. 下载并校验服务端预编译包（Linux）
 
 ```bash
 VERSION_TAG="<RELEASE_TAG>"   # 例如 v202701021952a
-ARCH="linux-amd64"            # 或 linux-arm64
+ARCH="x86-64"                 # 或 arm-64
 BASE_URL="https://github.com/HuMoLix/StannumSSLVPN/releases/download/${VERSION_TAG}"
-ARCHIVE="stannum-server_${VERSION_TAG}_${ARCH}.tar.gz"
+ARCHIVE="Stannum.SSLVPN_${VERSION_TAG}_server_linux_${ARCH}.tar.gz"
 
 curl -fL "${BASE_URL}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
 curl -fL "${BASE_URL}/${ARCHIVE}.sha256" -o "/tmp/${ARCHIVE}.sha256"
@@ -248,7 +248,7 @@ sudo journalctl -u stannum-api -n 50 --no-pager
 
 空库首次启动时，`stannum-api` 会为 `admin` 生成随机 16 位初始密码并**仅打印一次**到系统日志（同时输出证书 `SPKI_SHA256`）。打开客户端输入 `<跳板机IP>:4433`，在“证书验证”弹窗确认信任后即可登录连接。
 
-*（Windows 服务端请解压 `stannum-server_<TAG>_windows-amd64.zip`，放行 `4433/TCP+UDP`，开启 `IPEnableRouter = 1` 并以管理员权限运行 `stannum-api.exe --config server.toml`。）*
+*（Windows 服务端请解压 `Stannum.SSLVPN_<TAG>_server_windows_x86-64.zip`，放行 `4433/TCP+UDP`，开启 `IPEnableRouter = 1` 并以管理员权限运行 `stannum-api.exe --config server.toml`。）*
 
 ---
 
