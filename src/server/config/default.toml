@@ -12,6 +12,11 @@ enable_padding = true
 
 auto_generate_cert = true
 cert_sans = ["localhost", "127.0.0.1", "vpn.local"]
+# Optional directory to persist the auto-generated Private Root CA & server cert/key
+# (defaults to `<database_path parent>/certs` when database_path is configured).
+# cert_storage_dir = "data/certs"
+# Optional externally reachable host or IP included in auto-generated certificate SANs.
+# public_host = ""
 
 tun_enabled = false
 tun_name = "stannum0"
@@ -22,7 +27,19 @@ access_token_ttl_secs = 3600
 refresh_token_ttl_secs = 604800
 rate_limit_rpm = 300
 
-server_version = "v202612300549a"
-min_client_version = "v202601010000a"
-latest_client_version = "v202612300549a"
+server_version = "v202701021952a"
+min_client_version = "v202701021952a"
+latest_client_version = "v202701021952a"
+required_client_version = "v202701021952a"
+client_packages_dir = "data/client-packages"
+force_update_below_latest = false
+api_timestamp_tolerance_secs = 300
+# Optional 64-hex X25519 private key for P1 E2EE API envelopes (auto-generated on startup when omitted)
+# api_enc_private_key_hex = ""
+# Optional SQLite database path (in-memory SQLite when omitted)
+# database_path = "data/stannum.db"
+# Optional bootstrap super-admin credentials used ONLY when the `users` table is empty.
+# When omitted on first boot, a random 16-char password is generated and logged once.
+# init_admin_username = "admin"
+# init_admin_password = ""
 worker_interval_secs = 60

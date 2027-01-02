@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import LoginHeader from '../components/LoginHeader.vue';
 import LoginStatusBar, { type StatusTone } from '../components/LoginStatusBar.vue';
 import RegisterForm from '../components/RegisterForm.vue';
+import { useI18n } from '../i18n';
 import type { LoginPrefs, RegisterRequest } from '../types';
 
 defineProps<{
@@ -17,11 +18,12 @@ const emit = defineEmits<{
   removeServer: [host: string];
 }>();
 
+const { t } = useI18n();
 const statusVisible = ref(false);
 const statusMessage = ref('');
 const statusTone = ref<StatusTone>('info');
 const submitting = ref(false);
-const invalidField = ref<'' | 'server' | 'account' | 'activationCode' | 'agreement'>('');
+const invalidField = ref<'' | 'server' | 'account' | 'password' | 'activationCode' | 'agreement'>('');
 
 function showStatus(message: string, tone: StatusTone) {
   statusMessage.value = message;
@@ -41,33 +43,43 @@ function handleSubmit(req: RegisterRequest) {
 
   if (!req.server.trim()) {
     invalidField.value = 'server';
-    showStatus('请输入服务器地址', 'error');
+    showStatus(t('login.errServerRequired'), 'error');
     return;
   }
   if (!req.account.trim()) {
     invalidField.value = 'account';
-    showStatus('请输入账号', 'error');
+    showStatus(t('login.errAccountRequired'), 'error');
     return;
   }
   if (req.account.trim().length < 3) {
     invalidField.value = 'account';
-    showStatus('账号长度至少为 3 位', 'error');
+    showStatus(t('register.errAccountMin'), 'error');
+    return;
+  }
+  if (!req.password) {
+    invalidField.value = 'password';
+    showStatus(t('login.errPasswordRequired'), 'error');
+    return;
+  }
+  if (req.password.length < 8) {
+    invalidField.value = 'password';
+    showStatus(t('register.errPasswordMin'), 'error');
     return;
   }
   if (!req.activationCode.trim()) {
     invalidField.value = 'activationCode';
-    showStatus('请输入激活码', 'error');
+    showStatus(t('register.errActivationRequired'), 'error');
     return;
   }
   if (!req.agreedTerms) {
     invalidField.value = 'agreement';
-    showStatus('请先阅读并同意用户协议和隐私政策', 'error');
+    showStatus(t('login.errAgreementRequired'), 'error');
     return;
   }
 
   invalidField.value = '';
   submitting.value = true;
-  showStatus('正在校验激活码...', 'loading');
+  showStatus(t('register.stageVerifying'), 'loading');
   emit('registerSubmit', req);
 }
 
@@ -80,14 +92,18 @@ defineExpose({
     submitting.value = false;
     showStatus(msg, 'success');
   },
+  resetSubmitting() {
+    submitting.value = false;
+    statusVisible.value = false;
+  },
 });
 </script>
 
 <template>
   <div class="login-shell">
     <LoginHeader
-      title="注册 Stannum SSLVPN"
-      subtitle="使用企业发放的激活码创建账号"
+      :title="t('register.title')"
+      :subtitle="t('register.subtitle')"
     />
 
     <div class="login-center">

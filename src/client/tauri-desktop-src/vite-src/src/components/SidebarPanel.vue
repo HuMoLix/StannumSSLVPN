@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import avatarLarge from '../assets/figma/47f7d2d6c57bae73.png';
+import { useI18n } from '../i18n';
 import type { ConnectionStatus, NavTab } from '../types';
+import UserAvatar from './UserAvatar.vue';
 
 const props = defineProps<{
   username: string;
@@ -18,6 +19,8 @@ const emit = defineEmits<{
   requestLogout: [];
 }>();
 
+const { t } = useI18n();
+
 const isAdmin = computed(
   () => props.role === '管理员' || props.role === '超级管理员',
 );
@@ -30,18 +33,18 @@ const statusClass = computed(() => {
 });
 
 const statusLabel = computed(() => {
-  if (props.status === 'online') return '已连接';
-  if (props.status === 'connecting') return '重连中';
-  if (props.status === 'disconnecting') return '断开中';
-  return '未连接';
+  if (props.status === 'online') return t('status.online');
+  if (props.status === 'connecting') return t('status.connecting');
+  if (props.status === 'disconnecting') return t('status.disconnecting');
+  return t('status.offline');
 });
 
-const items: Array<{ id: NavTab; label: string }> = [
-  { id: 'connection', label: '连接信息' },
-  { id: 'profile', label: '个人信息' },
-  { id: 'settings', label: '设置' },
-  { id: 'about', label: '关于' },
-];
+const items = computed<Array<{ id: NavTab; label: string }>>(() => [
+  { id: 'connection', label: t('nav.connection') },
+  { id: 'profile', label: t('nav.profile') },
+  { id: 'settings', label: t('nav.settings') },
+  { id: 'about', label: t('nav.about') },
+]);
 </script>
 
 <template>
@@ -50,7 +53,7 @@ const items: Array<{ id: NavTab; label: string }> = [
 
     <div class="sidebar-identity">
       <div class="sidebar-avatar">
-        <img :src="avatarUrl ?? avatarLarge" alt="用户头像" />
+        <UserAvatar :src="avatarUrl" :alt="t('common.userAvatar')" :icon-size="20" />
       </div>
       <div class="sidebar-user-meta">
         <span class="sidebar-username">{{ username }}</span>
@@ -61,7 +64,7 @@ const items: Array<{ id: NavTab; label: string }> = [
       </div>
     </div>
 
-    <nav class="sidebar-nav" aria-label="侧边栏导航">
+    <nav class="sidebar-nav" :aria-label="t('nav.aria')">
       <button
         v-for="item in items"
         :key="item.id"
@@ -157,7 +160,7 @@ const items: Array<{ id: NavTab; label: string }> = [
           <rect x="3" y="11" width="6" height="6" rx="1.5" />
           <rect x="11" y="11" width="6" height="6" rx="1.5" />
         </svg>
-        <span>管理面板</span>
+        <span>{{ t('nav.admin') }}</span>
       </button>
       <button
         type="button"
@@ -179,7 +182,7 @@ const items: Array<{ id: NavTab; label: string }> = [
           <path d="M13 13.5l3.5-3.5L13 6.5" />
           <line x1="16.2" y1="10" x2="7.5" y2="10" />
         </svg>
-        <span>退出登录</span>
+        <span>{{ t('nav.logout') }}</span>
       </button>
       <div class="sidebar-version">{{ versionText }}</div>
     </div>

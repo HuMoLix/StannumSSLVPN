@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { NButton, NCheckbox, NInput } from 'naive-ui';
+import { useI18n } from '../i18n';
 import type { LoginPrefs, LoginRequest } from '../types';
 import AgreementBar from './AgreementBar.vue';
 import ServerHistoryInput from './ServerHistoryInput.vue';
@@ -19,6 +20,7 @@ const emit = defineEmits<{
   removeServer: [host: string];
 }>();
 
+const { t } = useI18n();
 const initialSaved = Boolean(props.loginPrefs.rememberPassword && props.loginPrefs.savedPassword);
 const server = ref(props.loginPrefs.savedServer);
 const account = ref(props.loginPrefs.rememberPassword ? props.loginPrefs.savedAccount : '');
@@ -29,49 +31,109 @@ const agreedTerms = ref(props.loginPrefs.agreedTerms);
 const isSavedPassword = ref(initialSaved);
 const savedAccountSnapshot = ref(initialSaved ? props.loginPrefs.savedAccount : '');
 const savedPasswordSnapshot = ref(initialSaved ? props.loginPrefs.savedPassword : '');
+const serverDirty = ref(false);
+const accountDirty = ref(false);
+const passwordDirty = ref(false);
 
 function clearSavedPasswordField() {
   password.value = '';
+  passwordDirty.value = true;
   isSavedPassword.value = false;
   savedAccountSnapshot.value = '';
   savedPasswordSnapshot.value = '';
   emit('clearFeedback');
 }
 
+// React only when the specific preference value actually changes on the backend,
+// never on unrelated `state://updated` snapshots such as switching UI language.
 watch(
-  () => [
-    props.loginPrefs.savedServer,
-    props.loginPrefs.savedAccount,
-    props.loginPrefs.savedPassword,
-    props.loginPrefs.rememberPassword,
-    props.loginPrefs.autoLogin,
-    props.loginPrefs.agreedTerms,
-  ] as const,
-  ([nextServer, nextAccount, nextPassword, nextRemember, nextAutoLogin, nextAgreed]) => {
-    if (nextServer && !server.value) server.value = nextServer;
+  () => props.loginPrefs.savedServer,
+  (nextServer, prevServer) => {
+    if (nextServer !== prevServer && !serverDirty.value) {
+      server.value = nextServer;
+    }
+  },
+);
+
+watch(
+  () => props.loginPrefs.rememberPassword,
+  (nextRemember, prevRemember) => {
+    if (nextRemember === prevRemember) return;
     rememberPassword.value = nextRemember;
-    autoLogin.value = nextAutoLogin;
-    if (nextRemember) {
-      if (!account.value && nextAccount) account.value = nextAccount;
-      if (!password.value && nextPassword) {
-        password.value = nextPassword;
-        isSavedPassword.value = true;
-        savedAccountSnapshot.value = nextAccount;
-        savedPasswordSnapshot.value = nextPassword;
-      }
-    } else {
+    if (!nextRemember) {
       account.value = '';
       password.value = '';
       isSavedPassword.value = false;
       savedAccountSnapshot.value = '';
       savedPasswordSnapshot.value = '';
+      accountDirty.value = false;
+      passwordDirty.value = false;
     }
-    if (nextAgreed) agreedTerms.value = true;
   },
 );
 
+watch(
+  () => props.loginPrefs.autoLogin,
+  (nextAutoLogin, prevAutoLogin) => {
+    if (nextAutoLogin !== prevAutoLogin) {
+      autoLogin.value = nextAutoLogin;
+    }
+  },
+);
+
+watch(
+  () => props.loginPrefs.savedAccount,
+  (nextAccount, prevAccount) => {
+    if (
+      nextAccount !== prevAccount &&
+      props.loginPrefs.rememberPassword &&
+      !accountDirty.value
+    ) {
+      account.value = nextAccount;
+      if (isSavedPassword.value) savedAccountSnapshot.value = nextAccount;
+    }
+  },
+);
+
+watch(
+  () => props.loginPrefs.savedPassword,
+  (nextPassword, prevPassword) => {
+    if (
+      nextPassword !== prevPassword &&
+      props.loginPrefs.rememberPassword &&
+      !passwordDirty.value
+    ) {
+      password.value = nextPassword;
+      if (nextPassword) {
+        isSavedPassword.value = true;
+        savedAccountSnapshot.value = props.loginPrefs.savedAccount;
+        savedPasswordSnapshot.value = nextPassword;
+      } else {
+        isSavedPassword.value = false;
+        savedAccountSnapshot.value = '';
+        savedPasswordSnapshot.value = '';
+      }
+    }
+  },
+);
+
+watch(
+  () => props.loginPrefs.agreedTerms,
+  (nextAgreed, prevAgreed) => {
+    if (nextAgreed !== prevAgreed && nextAgreed) {
+      agreedTerms.value = true;
+    }
+  },
+);
+
+function handleServerUpdate(_val: string) {
+  serverDirty.value = true;
+  emit('clearFeedback');
+}
+
 function handleAccountUpdate(val: string) {
   account.value = val;
+  accountDirty.value = true;
   if (isSavedPassword.value && val !== savedAccountSnapshot.value) {
     clearSavedPasswordField();
     return;
@@ -95,6 +157,7 @@ function handlePasswordUpdate(val: string) {
     return;
   }
   password.value = val;
+  passwordDirty.value = true;
   emit('clearFeedback');
 }
 
@@ -140,15 +203,17 @@ function handleSubmit() {
         v-model:value="server"
         :history="loginPrefs.serverHistory"
         :status="invalidField === 'server' ? 'error' : undefined"
+        :disabled="submitting"
         name="server"
-        placeholder="请输入服务器地址"
-        @update:value="emit('clearFeedback')"
+        :placeholder="t('login.serverPlaceholder')"
+        @update:value="handleServerUpdate"
         @remove="handleRemoveServer"
       />
 
       <NInput
         :value="account"
         type="text"
+        :disabled="submitting"
         :input-props="{
           autocomplete: 'off',
           spellcheck: 'false',
@@ -156,7 +221,7 @@ function handleSubmit() {
           'aria-autocomplete': 'none',
         }"
         :status="invalidField === 'account' ? 'error' : undefined"
-        placeholder="请输入账号"
+        :placeholder="t('login.accountPlaceholder')"
         clearable
         @update:value="handleAccountUpdate"
       >
@@ -173,13 +238,14 @@ function handleSubmit() {
       <NInput
         :value="password"
         type="password"
+        :disabled="submitting"
         :show-password-on="isSavedPassword ? undefined : 'click'"
         :input-props="{
           autocomplete: 'current-password',
           name: 'password',
         }"
         :status="invalidField === 'password' ? 'error' : undefined"
-        placeholder="请输入密码"
+        :placeholder="t('login.passwordPlaceholder')"
         @update:value="handlePasswordUpdate"
         @keydown="handlePasswordKeydown"
         @copy="blockSavedClipboard"
@@ -201,20 +267,22 @@ function handleSubmit() {
         <NCheckbox
           size="small"
           :checked="rememberPassword"
+          :disabled="submitting"
           @update:checked="handleRememberChange"
         >
-          记住密码
+          {{ t('login.rememberPassword') }}
         </NCheckbox>
         <NCheckbox
           size="small"
           :checked="autoLogin"
+          :disabled="submitting"
           @update:checked="handleAutoLoginChange"
         >
-          自动登录
+          {{ t('login.autoLogin') }}
         </NCheckbox>
       </div>
-      <button type="button" class="sn-link-btn" @click="emit('register')">
-        注册账号
+      <button type="button" class="sn-link-btn" :disabled="submitting" @click="emit('register')">
+        {{ t('login.registerLink') }}
       </button>
     </div>
 
@@ -225,7 +293,7 @@ function handleSubmit() {
       :loading="submitting"
       :disabled="submitting"
     >
-      {{ submitting ? '登录中' : '登录' }}
+      {{ submitting ? t('login.submitting') : t('login.submit') }}
     </NButton>
 
     <AgreementBar

@@ -14,10 +14,16 @@ pub struct License {
     pub code: String,
     pub duration_days: u32,
     pub quota_gb: u32,
-    pub speed_limit_enabled: bool,
-    pub speed_limit_mbps: Option<u32>,
+    #[serde(default)]
+    pub unlimited_duration: bool,
+    #[serde(default)]
+    pub unlimited_traffic: bool,
     pub status: LicenseStatus,
     pub used_by: Option<String>,
+    #[serde(default)]
+    pub used_at: Option<String>,
+    #[serde(default)]
+    pub revoked_at: Option<String>,
     pub created_at: String,
 }
 
@@ -25,10 +31,12 @@ pub struct License {
 #[serde(rename_all = "camelCase")]
 pub struct GenerateLicensesSpec {
     pub count: u32,
+    #[serde(default)]
     pub duration_days: u32,
+    #[serde(default)]
     pub quota_gb: u32,
     #[serde(default)]
-    pub speed_limit_enabled: bool,
+    pub unlimited_duration: bool,
     #[serde(default)]
-    pub speed_limit_mbps: Option<u32>,
+    pub unlimited_traffic: bool,
 }

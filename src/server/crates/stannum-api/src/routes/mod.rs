@@ -13,6 +13,8 @@ use crate::state::ApiState;
 pub fn build_router(state: ApiState) -> Router {
     Router::new()
         .route("/api/hi", get(ops::api_hi))
+        .route("/api/update/version", get(ops::api_update_version))
+        .route("/api/update/download", get(ops::api_update_download))
         .route("/healthz", get(ops::healthz))
         .route("/readyz", get(ops::readyz))
         .route("/openapi.json", get(ops::openapi_json))

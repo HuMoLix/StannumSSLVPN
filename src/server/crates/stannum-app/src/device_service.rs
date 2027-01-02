@@ -50,6 +50,7 @@ impl DeviceService {
         }
 
         user.unbind_remaining -= 1;
+        user.devices.clear();
         user.bound_device_count = 0;
         let remaining = user.unbind_remaining;
         let quota = user.unbind_quota;
@@ -69,6 +70,7 @@ impl DeviceService {
             .find_by_username(username)
             .await?
             .ok_or_else(|| DomainError::NotFound("未找到该用户".to_string()))?;
+        user.devices.clear();
         user.bound_device_count = 0;
         self.users.update(user).await?;
         let count = self.devices.unbind_user_devices(username).await?;

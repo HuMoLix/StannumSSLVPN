@@ -1,6 +1,6 @@
 {
   "name": "stannum-sslvpn",
-  "version": "2026.1231.5798",
+  "version": "2027.102.50752",
   "private": true,
   "type": "module",
   "description": "Stannum SSLVPN — Rust + Tauri 2 + Vite + Vue 3 + Naive UI desktop client",

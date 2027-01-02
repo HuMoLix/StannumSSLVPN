@@ -41,41 +41,80 @@ pub fn role_unbind_quota(role: &str) -> u32 {
     }
 }
 
+/// Returns maximum allowed bound devices for a role (`None` = unlimited).
+pub fn role_max_devices(role: &str) -> Option<u32> {
+    match role {
+        ROLE_SUPER_ADMIN => None,
+        ROLE_ADMIN => Some(5),
+        ROLE_VIP => Some(3),
+        ROLE_USER => Some(1),
+        ROLE_BANNED => Some(0),
+        _ => Some(1),
+    }
+}
+
+/// Numeric wire representation of `role_max_devices` (`0` = unlimited for Super Admin).
+pub fn role_max_devices_dto(role: &str) -> u32 {
+    role_max_devices(role).unwrap_or(0)
+}
+
+/// Default speed cap in MB/s by role (`None` = Unlimited).
+pub fn role_default_speed_mbs(role: &str) -> Option<u32> {
+    match role {
+        ROLE_SUPER_ADMIN => None,
+        ROLE_ADMIN => Some(100),
+        ROLE_VIP => Some(30),
+        ROLE_USER => Some(10),
+        ROLE_BANNED => Some(0),
+        _ => Some(10),
+    }
+}
+
+/// Resolves effective speed limit in MB/s (`manual_override` > role default).
+/// `Some(0)` means manually overridden to Unlimited; `None` means follow role default.
+pub fn effective_speed_limit_mbs(role: &str, manual_override: Option<u32>) -> Option<u32> {
+    match manual_override {
+        Some(0) => None,
+        Some(v) => Some(v),
+        None => role_default_speed_mbs(role),
+    }
+}
+
 pub fn default_roles() -> Vec<RoleInfo> {
     vec![
         RoleInfo {
             name: ROLE_SUPER_ADMIN.to_string(),
-            description: "唯一超级管理员，拥有全部权限且不可被降级或封禁".to_string(),
+            description: "超级管理员".to_string(),
             unlimited: true,
             unbind_quota: 10,
             is_admin: true,
         },
         RoleInfo {
             name: ROLE_ADMIN.to_string(),
-            description: "最多 3 位，可管理普通用户/VIP 及激活码，不可操作管理员".to_string(),
-            unlimited: true,
+            description: "管理员".to_string(),
+            unlimited: false,
             unbind_quota: 10,
             is_admin: true,
         },
         RoleInfo {
             name: ROLE_VIP.to_string(),
-            description: "高级用户，每月可解绑 10 次设备".to_string(),
+            description: "VIP".to_string(),
             unlimited: false,
             unbind_quota: 10,
             is_admin: false,
         },
         RoleInfo {
             name: ROLE_USER.to_string(),
-            description: "普通用户，每月可解绑 1 次设备".to_string(),
+            description: "普通用户".to_string(),
             unlimited: false,
             unbind_quota: 1,
             is_admin: false,
         },
         RoleInfo {
             name: ROLE_BANNED.to_string(),
-            description: "已封禁，禁止登录与建立隧道".to_string(),
+            description: "封禁".to_string(),
             unlimited: false,
-            unbind_quota: 1,
+            unbind_quota: 0,
             is_admin: false,
         },
     ]

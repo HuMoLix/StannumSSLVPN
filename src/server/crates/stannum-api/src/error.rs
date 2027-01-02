@@ -1,7 +1,5 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
-use serde::Serialize;
 use stannum_domain::DomainError;
 
 #[derive(Debug)]
@@ -9,14 +7,6 @@ pub struct ApiError {
     pub status: StatusCode,
     pub code: &'static str,
     pub message: String,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ErrorEnvelope<'a> {
-    ok: bool,
-    code: &'a str,
-    error: &'a str,
 }
 
 impl ApiError {
@@ -58,6 +48,11 @@ impl From<DomainError> for ApiError {
                 code: "FORBIDDEN",
                 message: m,
             },
+            DomainError::UserBanned(m) => Self {
+                status: StatusCode::FORBIDDEN,
+                code: "USER_BANNED",
+                message: m,
+            },
             DomainError::NotFound(m) => Self {
                 status: StatusCode::NOT_FOUND,
                 code: "NOT_FOUND",
@@ -94,12 +89,7 @@ impl From<DomainError> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let body = ErrorEnvelope {
-            ok: false,
-            code: self.code,
-            error: &self.message,
-        };
-        (self.status, Json(body)).into_response()
+        crate::response::error(self.status, self.code, self.message)
     }
 }
 

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::auth::LoginPrefs;
 use super::connection::{ConnectionInfo, GatewayOption};
-use super::settings::AppSettings;
+use super::settings::{AppSettings, TrustedServerCert};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +20,8 @@ pub struct ProfileInfo {
     pub role: String,
     #[serde(default)]
     pub unlimited_access: bool,
+    #[serde(default)]
+    pub speed_limit_mbs: Option<u32>,
     pub activated_at: String,
     pub license_key_masked: String,
     pub license_key_full: String,
@@ -79,4 +81,6 @@ pub struct AppSnapshot {
     pub about: AboutInfo,
     pub login_prefs: LoginPrefs,
     pub gateways: Vec<GatewayOption>,
+    #[serde(default)]
+    pub trusted_servers: Vec<TrustedServerCert>,
 }

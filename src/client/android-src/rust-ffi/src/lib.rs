@@ -1,0 +1,1249 @@
+use std::collections::HashMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use serde::Deserialize;
+use stannum_core::build_info::{APP_VERSION_TAG, BUILD_HASH};
+use stannum_core::models::{
+    ConnectionStatus, LicenseKeyRecord, LoginRequest, TunnelMode,
+};
+use stannum_core::state::CoreState;
+use stannum_core::tunnel::{
+    attach_raw_fd_and_start, authenticate_remote, dial_tunnel, fetch_server_certificate,
+    is_untrusted_cert_error, probe_server_hi, tls_encrypted_post_json, tls_encrypted_request,
+    DialedTunnel, TunnelDialConfig, TunnelEngine, TunnelEvent, TunnelHandle,
+};
+use stannum_protocol::{
+    derive_password_key, normalize_server_address, ApiStatus, InspectedServerCert, LoginBody,
+    LoginResponseDto, LogoutBody, RegisterBody, TlsVerificationPolicy, UserSummaryDto,
+};
+use tokio::runtime::Runtime;
+use tokio::sync::mpsc;
+use zeroize::Zeroize;
+
+uniffi::setup_scaffolding!();
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum MobileError {
+    #[error("{message}")]
+    InvalidInput { message: String },
+    #[error("{message}")]
+    ServerInvalid { message: String },
+    #[error("{message}")]
+    ForceUpdateRequired { message: String },
+    #[error("{message}")]
+    AuthFailed { message: String },
+    #[error("{message}")]
+    Banned { message: String },
+    #[error("{message}")]
+    CertTrustRequired { message: String },
+    #[error("{message}")]
+    CertMismatch { message: String },
+    #[error("{message}")]
+    TunnelFailed { message: String },
+    #[error("{message}")]
+    StateError { message: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MobileTunnelEngine {
+    Stp,
+    Wg,
+}
+
+impl From<TunnelEngine> for MobileTunnelEngine {
+    fn from(v: TunnelEngine) -> Self {
+        match v {
+            TunnelEngine::Stp1 => Self::Stp,
+            TunnelEngine::WireGuardObfs => Self::Wg,
+        }
+    }
+}
+
+impl From<MobileTunnelEngine> for TunnelEngine {
+    fn from(v: MobileTunnelEngine) -> Self {
+        match v {
+            MobileTunnelEngine::Stp => TunnelEngine::Stp1,
+            MobileTunnelEngine::Wg => TunnelEngine::WireGuardObfs,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MobileTunnelMode {
+    Global,
+    Rule,
+}
+
+impl From<TunnelMode> for MobileTunnelMode {
+    fn from(v: TunnelMode) -> Self {
+        match v {
+            TunnelMode::Global => Self::Global,
+            TunnelMode::Rule => Self::Rule,
+        }
+    }
+}
+
+impl From<MobileTunnelMode> for TunnelMode {
+    fn from(v: MobileTunnelMode) -> Self {
+        match v {
+            MobileTunnelMode::Global => TunnelMode::Global,
+            MobileTunnelMode::Rule => TunnelMode::Rule,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MobileConnectionStatus {
+    Offline,
+    Connecting,
+    Online,
+    Disconnecting,
+}
+
+impl From<ConnectionStatus> for MobileConnectionStatus {
+    fn from(v: ConnectionStatus) -> Self {
+        match v {
+            ConnectionStatus::Offline => Self::Offline,
+            ConnectionStatus::Connecting => Self::Connecting,
+            ConnectionStatus::Online => Self::Online,
+            ConnectionStatus::Disconnecting => Self::Disconnecting,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MobileServerCheck {
+    pub server_name: String,
+    pub server_version: String,
+    pub required_client_version: String,
+    pub latest_client_version: String,
+    pub force_update: bool,
+    pub update_message: String,
+    pub clock_skew_ms: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MobileAssignedTunnel {
+    pub virtual_ip: String,
+    pub prefix_len: u8,
+    pub gateway_ip: String,
+    pub dns_servers: Vec<String>,
+    pub mtu: u16,
+    pub routes: Vec<String>,
+    pub protocol_label: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MobileCertChallenge {
+    pub server: String,
+    pub server_name: String,
+    pub subject: String,
+    pub issuer: String,
+    pub not_before: String,
+    pub not_after: String,
+    pub sans: Vec<String>,
+    pub cert_sha256: String,
+    pub spki_sha256: String,
+    pub fingerprint_display: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MobileSnapshot {
+    pub authenticated: bool,
+    pub status: MobileConnectionStatus,
+    pub server_address: String,
+    pub virtual_ip: String,
+    pub protocol: String,
+    pub mtu: u16,
+    pub dns_server: String,
+    pub uptime_sec: u64,
+    pub rtt_ms: Option<u32>,
+    pub packet_loss_pct: Option<f64>,
+    pub up_bytes: u64,
+    pub down_bytes: u64,
+    pub up_kbps: f64,
+    pub down_kbps: f64,
+    pub remaining_bytes: i64,
+    pub unlimited_traffic: bool,
+    pub speed_limit_mbs: Option<u32>,
+    pub username: String,
+    pub role: String,
+    pub expires_at: String,
+    pub days_remaining: i32,
+    pub bound_device_count: u32,
+    pub max_device_count: u32,
+    pub machine_id: String,
+    pub engine: MobileTunnelEngine,
+    pub tunnel_mode: MobileTunnelMode,
+    pub tls_verify: bool,
+    pub auto_reconnect: bool,
+    pub mtu_optimize: bool,
+    pub language: String,
+    pub server_history: Vec<String>,
+    pub app_version: String,
+    pub build_hash: String,
+}
+
+#[uniffi::export(callback_interface)]
+pub trait MobileEventListener: Send + Sync {
+    fn on_snapshot(&self, snapshot: MobileSnapshot);
+    fn on_stage(&self, stage: String, message: String);
+    fn on_disconnected(&self, reason: String, unexpected: bool);
+}
+
+#[derive(Clone)]
+struct MobileCredentials {
+    server: String,
+    username: String,
+    pw_key: [u8; 32],
+    machine_id: String,
+}
+
+impl Drop for MobileCredentials {
+    fn drop(&mut self) {
+        self.pw_key.zeroize();
+    }
+}
+
+#[derive(Default)]
+struct SessionHolder {
+    creds: Option<MobileCredentials>,
+    server_addr: Option<String>,
+    access_token: Option<String>,
+    api_enc_pubkey: Option<[u8; 32]>,
+    clock_skew_ms: i64,
+    pending_dial: Option<DialedTunnel>,
+    active_handle: Option<Arc<TunnelHandle>>,
+    pending_certs: HashMap<String, InspectedServerCert>,
+}
+
+fn is_tls_security_mismatch(detail: &str) -> bool {
+    let lower = detail.to_ascii_lowercase();
+    lower.contains("pin mismatch")
+        || lower.contains("certificate")
+        || lower.contains("unknown issuer")
+        || lower.contains("signature")
+        || lower.contains("tamper")
+        || detail.contains("安全校验失败")
+}
+
+fn to_mobile_cert_challenge(cert: &InspectedServerCert) -> MobileCertChallenge {
+    MobileCertChallenge {
+        server: cert.server.clone(),
+        server_name: cert.server_name.clone(),
+        subject: cert.subject.clone(),
+        issuer: cert.issuer.clone(),
+        not_before: cert.not_before.clone(),
+        not_after: cert.not_after.clone(),
+        sans: cert.sans.clone(),
+        cert_sha256: cert.cert_sha256.clone(),
+        spki_sha256: cert.spki_sha256.clone(),
+        fingerprint_display: cert.fingerprint_display.clone(),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RemoteProfileView {
+    #[serde(default)]
+    activated_at: String,
+    #[serde(default)]
+    license_key_masked: String,
+    #[serde(default)]
+    bound_device_count: u32,
+    #[serde(default)]
+    max_device_count: u32,
+    #[serde(default)]
+    unbind_quota: u32,
+    #[serde(default)]
+    unbind_remaining: u32,
+    #[serde(default)]
+    license_history: Vec<LicenseKeyRecord>,
+}
+
+fn to_mobile_snapshot(core: &CoreState) -> MobileSnapshot {
+    MobileSnapshot {
+        authenticated: core.authenticated,
+        status: core.connection.status.into(),
+        server_address: core.connection.server_address.clone(),
+        virtual_ip: core.connection.virtual_ip.clone(),
+        protocol: core.connection.protocol.clone(),
+        mtu: core.connection.mtu,
+        dns_server: core.connection.dns_server.clone(),
+        uptime_sec: core.connection.uptime_sec,
+        rtt_ms: core.connection.rtt_ms,
+        packet_loss_pct: core.connection.packet_loss_pct,
+        up_bytes: core.connection.up_bytes,
+        down_bytes: core.connection.down_bytes,
+        up_kbps: core.connection.up_kbps,
+        down_kbps: core.connection.down_kbps,
+        remaining_bytes: core
+            .connection
+            .remaining_bytes
+            .clamp(i64::MIN as i128, i64::MAX as i128) as i64,
+        unlimited_traffic: core.connection.unlimited_traffic,
+        speed_limit_mbs: core.profile.speed_limit_mbs,
+        username: core.profile.username.clone(),
+        role: core.profile.role.clone(),
+        expires_at: core.profile.expires_at.clone(),
+        days_remaining: core.profile.days_remaining,
+        bound_device_count: core.profile.bound_device_count,
+        max_device_count: core.profile.max_device_count,
+        machine_id: core.device.machine_id.clone(),
+        engine: core.settings.tunnel_engine.into(),
+        tunnel_mode: core.settings.tunnel_mode.into(),
+        tls_verify: core.settings.tls_verify,
+        auto_reconnect: core.settings.auto_reconnect,
+        mtu_optimize: core.settings.network_optimize_mtu,
+        language: core.settings.language.clone(),
+        server_history: core.login_prefs.server_history.clone(),
+        app_version: APP_VERSION_TAG.to_string(),
+        build_hash: BUILD_HASH.to_string(),
+    }
+}
+
+fn build_tls_policy(core: &CoreState, server: &str) -> Result<TlsVerificationPolicy, MobileError> {
+    core.build_tls_policy_for_server(server)
+        .map_err(|e| MobileError::InvalidInput { message: e })
+}
+
+#[derive(uniffi::Object)]
+pub struct StannumMobileClient {
+    rt: Runtime,
+    device_name: String,
+    core: Arc<Mutex<CoreState>>,
+    session: Arc<Mutex<SessionHolder>>,
+    listener: Arc<Mutex<Option<Arc<dyn MobileEventListener>>>>,
+}
+
+impl StannumMobileClient {
+    fn emit_snapshot(&self, snap: MobileSnapshot) {
+        if let Ok(guard) = self.listener.lock() {
+            if let Some(cb) = guard.as_ref() {
+                cb.on_snapshot(snap);
+            }
+        }
+    }
+
+    fn emit_stage(&self, stage: &str, message: &str) {
+        if let Ok(guard) = self.listener.lock() {
+            if let Some(cb) = guard.as_ref() {
+                cb.on_stage(stage.to_string(), message.to_string());
+            }
+        }
+    }
+
+    fn lock_core(&self) -> Result<std::sync::MutexGuard<'_, CoreState>, MobileError> {
+        self.core.lock().map_err(|_| MobileError::StateError {
+            message: "核心状态锁不可用".to_string(),
+        })
+    }
+}
+
+#[uniffi::export]
+impl StannumMobileClient {
+    #[uniffi::constructor]
+    pub fn new(
+        data_dir: String,
+        logs_dir: String,
+        device_id: String,
+        device_name: String,
+    ) -> Arc<Self> {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let data_path = PathBuf::from(data_dir);
+        let logs_path = PathBuf::from(logs_dir);
+        let _ = fs::create_dir_all(&data_path);
+        let _ = fs::create_dir_all(&logs_path);
+
+        let mut core = CoreState::default();
+        core.set_device_machine_id(device_id);
+        core.configure_dirs(data_path.clone(), logs_path);
+
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .expect("failed to build tokio runtime for stannum-android-ffi");
+
+        Arc::new(Self {
+            rt,
+            device_name: if device_name.trim().is_empty() {
+                "Android".to_string()
+            } else {
+                device_name.trim().to_string()
+            },
+            core: Arc::new(Mutex::new(core)),
+            session: Arc::new(Mutex::new(SessionHolder::default())),
+            listener: Arc::new(Mutex::new(None)),
+        })
+    }
+
+    pub fn set_listener(&self, listener: Option<Box<dyn MobileEventListener>>) {
+        if let Ok(mut guard) = self.listener.lock() {
+            *guard = listener.map(Arc::from);
+        }
+    }
+
+    pub fn app_version_tag(&self) -> String {
+        APP_VERSION_TAG.to_string()
+    }
+
+    pub fn get_snapshot(&self) -> MobileSnapshot {
+        self.core
+            .lock()
+            .map(|c| to_mobile_snapshot(&c))
+            .unwrap_or_else(|_| to_mobile_snapshot(&CoreState::default()))
+    }
+
+    pub fn probe_server(&self, server: String) -> Result<MobileServerCheck, MobileError> {
+        let raw_server = server.trim().to_string();
+        if raw_server.is_empty() {
+            return Err(MobileError::InvalidInput {
+                message: "请输入服务器地址".to_string(),
+            });
+        }
+        let server = normalize_server_address(&raw_server);
+        let (tls_verify, already_trusted, tls_policy, fp) = {
+            let core = self.lock_core()?;
+            let trusted = core
+                .has_trusted_cert_for_server(&server)
+                .map_err(|e| MobileError::CertMismatch { message: e })?;
+            (
+                core.settings.tls_verify,
+                trusted,
+                build_tls_policy(&core, &server)?,
+                core.device.machine_id.clone(),
+            )
+        };
+        let probe = match self
+            .rt
+            .block_on(probe_server_hi(&server, &tls_policy, APP_VERSION_TAG, &fp))
+        {
+            Ok(p) => p,
+            Err(detail) => {
+                if tls_verify && already_trusted && is_tls_security_mismatch(&detail) {
+                    return Err(MobileError::CertMismatch {
+                        message: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击"
+                            .to_string(),
+                    });
+                }
+                if tls_verify && !already_trusted && is_untrusted_cert_error(&detail) {
+                    let inspected = self
+                        .rt
+                        .block_on(fetch_server_certificate(&server, APP_VERSION_TAG, &fp))
+                        .map_err(|e| MobileError::ServerInvalid { message: e })?;
+                    let fp_display = inspected.fingerprint_display.clone();
+                    if let Ok(mut sess) = self.session.lock() {
+                        sess.pending_certs.insert(server.clone(), inspected);
+                    }
+                    return Err(MobileError::CertTrustRequired {
+                        message: format!("请核对服务器证书指纹：{fp_display}"),
+                    });
+                }
+                return Err(MobileError::ServerInvalid { message: detail });
+            }
+        };
+        if let Ok(mut sess) = self.session.lock() {
+            sess.server_addr = Some(server);
+            sess.clock_skew_ms = probe.clock_skew_ms;
+            sess.api_enc_pubkey = Some(probe.api_enc_pubkey);
+        }
+        Ok(MobileServerCheck {
+            server_name: probe.hi.server_name,
+            server_version: probe.hi.server_version,
+            required_client_version: probe.required_client_version,
+            latest_client_version: probe.hi.latest_client_version,
+            force_update: probe.force_update,
+            update_message: probe.update_message.unwrap_or_default(),
+            clock_skew_ms: probe.clock_skew_ms,
+        })
+    }
+
+    pub fn login(
+        &self,
+        server: String,
+        account: String,
+        password: String,
+        remember_password: bool,
+    ) -> Result<MobileSnapshot, MobileError> {
+        let raw_server = server.trim().to_string();
+        let account = account.trim().to_string();
+        if raw_server.is_empty() {
+            return Err(MobileError::InvalidInput {
+                message: "请输入服务器地址".to_string(),
+            });
+        }
+        if account.is_empty() || password.is_empty() {
+            return Err(MobileError::InvalidInput {
+                message: "请输入账号与密码".to_string(),
+            });
+        }
+
+        let server = normalize_server_address(&raw_server);
+        let (tls_verify, already_trusted, tls_policy, machine_id, mtu, engine) = {
+            let core = self.lock_core()?;
+            let trusted = core
+                .has_trusted_cert_for_server(&server)
+                .map_err(|e| MobileError::CertMismatch { message: e })?;
+            (
+                core.settings.tls_verify,
+                trusted,
+                build_tls_policy(&core, &server)?,
+                core.device.machine_id.clone(),
+                core.settings.effective_mtu(),
+                core.settings.tunnel_engine,
+            )
+        };
+
+        self.emit_stage("checking_server", "正在校验服务器信息");
+        let probe = match self
+            .rt
+            .block_on(probe_server_hi(&server, &tls_policy, APP_VERSION_TAG, &machine_id))
+        {
+            Ok(p) => p,
+            Err(detail) => {
+                if let Ok(mut core) = self.core.lock() {
+                    core.push_log("ERROR", &detail);
+                }
+                if tls_verify && already_trusted && is_tls_security_mismatch(&detail) {
+                    return Err(MobileError::CertMismatch {
+                        message: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击；若服务端已重装证书，请删除 certs/ 下对应记录后重试"
+                            .to_string(),
+                    });
+                }
+                if tls_verify && !already_trusted && is_untrusted_cert_error(&detail) {
+                    match self
+                        .rt
+                        .block_on(fetch_server_certificate(&server, APP_VERSION_TAG, &machine_id))
+                    {
+                        Ok(inspected) => {
+                            let fp_display = inspected.fingerprint_display.clone();
+                            if let Ok(mut sess) = self.session.lock() {
+                                sess.pending_certs.insert(server.clone(), inspected);
+                            }
+                            return Err(MobileError::CertTrustRequired {
+                                message: format!("首次连接请核对服务器证书指纹：{fp_display}"),
+                            });
+                        }
+                        Err(probe_err) => {
+                            if let Ok(mut core) = self.core.lock() {
+                                core.push_log("ERROR", &probe_err);
+                            }
+                        }
+                    }
+                }
+                return Err(MobileError::ServerInvalid {
+                    message: "输入的服务器地址错误，请重新输入或联系管理员".to_string(),
+                });
+            }
+        };
+        if probe.force_update {
+            return Err(MobileError::ForceUpdateRequired {
+                message: probe
+                    .update_message
+                    .unwrap_or_else(|| "客户端版本过旧，请更新后重试".to_string()),
+            });
+        }
+
+        self.emit_stage("checking_credentials", "校验账户与密码");
+        let login_body = LoginBody {
+            username: account.clone(),
+            password: password.clone(),
+            machine_id: Some(machine_id.clone()),
+            device_name: Some(self.device_name.clone()),
+            totp_code: None,
+        };
+        let (status, env) = self
+            .rt
+            .block_on(tls_encrypted_post_json::<LoginBody, LoginResponseDto>(
+                &server,
+                &tls_policy,
+                "/api/v1/auth/login",
+                APP_VERSION_TAG,
+                &machine_id,
+                probe.clock_skew_ms,
+                &probe.api_enc_pubkey,
+                None,
+                &login_body,
+            ))
+            .map_err(|e| MobileError::AuthFailed { message: e })?;
+
+        if status != 200 || env.status != ApiStatus::Success {
+            let msg = env
+                .message
+                .unwrap_or_else(|| format!("登录失败（HTTP {status}）"));
+            if env.error_code.as_deref() == Some("USER_BANNED") || status == 403 {
+                return Err(MobileError::Banned { message: msg });
+            }
+            return Err(MobileError::AuthFailed { message: msg });
+        }
+        let login_dto = env.data.ok_or_else(|| MobileError::AuthFailed {
+            message: "服务端未返回登录凭证".to_string(),
+        })?;
+
+        self.emit_stage("signing_in", "正在登录服务器");
+        let pw_key = derive_password_key(&account, &password);
+        let dial_cfg = TunnelDialConfig {
+            server: server.clone(),
+            username: account.clone(),
+            pw_key,
+            machine_id: machine_id.clone(),
+            requested_mtu: mtu,
+            enable_padding: true,
+            tls_policy: tls_policy.clone(),
+            allow_tcp_fallback: true,
+            configure_routes: false,
+            engine,
+        };
+        let auth = self
+            .rt
+            .block_on(authenticate_remote(&dial_cfg))
+            .map_err(|e| MobileError::AuthFailed { message: e })?;
+
+        let profile_opt = self
+            .rt
+            .block_on(tls_encrypted_request::<RemoteProfileView>(
+                &server,
+                &tls_policy,
+                "GET",
+                "/api/v1/profile",
+                APP_VERSION_TAG,
+                &machine_id,
+                probe.clock_skew_ms,
+                &probe.api_enc_pubkey,
+                Some(&login_dto.access_token),
+                b"",
+            ))
+            .ok()
+            .and_then(|(st, e)| (st == 200 && e.status == ApiStatus::Success).then_some(e.data).flatten());
+
+        if let Ok(mut sess) = self.session.lock() {
+            sess.server_addr = Some(server.clone());
+            sess.access_token = Some(login_dto.access_token);
+            sess.api_enc_pubkey = Some(probe.api_enc_pubkey);
+            sess.clock_skew_ms = probe.clock_skew_ms;
+            sess.creds = Some(MobileCredentials {
+                server: server.clone(),
+                username: account.clone(),
+                pw_key,
+                machine_id,
+            });
+        }
+
+        let req = LoginRequest {
+            server,
+            account,
+            password,
+            remember_password,
+            auto_login: false,
+            agreed_terms: true,
+        };
+        let snap = {
+            let mut core = self.lock_core()?;
+            core.apply_remote_login(&req, &auth);
+            if let Some(p) = profile_opt {
+                core.apply_remote_profile(
+                    p.activated_at,
+                    p.license_key_masked,
+                    p.license_history,
+                    p.bound_device_count,
+                    p.max_device_count,
+                    p.unbind_quota,
+                    p.unbind_remaining,
+                );
+            }
+            to_mobile_snapshot(&core)
+        };
+        self.emit_stage("", "");
+        self.emit_snapshot(snap.clone());
+        Ok(snap)
+    }
+
+    pub fn register(
+        &self,
+        server: String,
+        account: String,
+        password: String,
+        activation_code: String,
+    ) -> Result<(), MobileError> {
+        let raw_server = server.trim().to_string();
+        let account = account.trim().to_string();
+        let activation_code = activation_code.trim().to_string();
+        if raw_server.is_empty() || account.chars().count() < 3 || password.len() < 8 || activation_code.is_empty() {
+            return Err(MobileError::InvalidInput {
+                message: "请检查服务器地址、账号（>=3位）、密码（>=8位）和激活码".to_string(),
+            });
+        }
+        let server = normalize_server_address(&raw_server);
+        let (tls_verify, already_trusted, tls_policy, fp) = {
+            let core = self.lock_core()?;
+            let trusted = core
+                .has_trusted_cert_for_server(&server)
+                .map_err(|e| MobileError::CertMismatch { message: e })?;
+            (
+                core.settings.tls_verify,
+                trusted,
+                build_tls_policy(&core, &server)?,
+                core.device.machine_id.clone(),
+            )
+        };
+        let probe = match self
+            .rt
+            .block_on(probe_server_hi(&server, &tls_policy, APP_VERSION_TAG, &fp))
+        {
+            Ok(p) => p,
+            Err(detail) => {
+                if tls_verify && already_trusted && is_tls_security_mismatch(&detail) {
+                    return Err(MobileError::CertMismatch {
+                        message: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击"
+                            .to_string(),
+                    });
+                }
+                if tls_verify && !already_trusted && is_untrusted_cert_error(&detail) {
+                    if let Ok(inspected) = self
+                        .rt
+                        .block_on(fetch_server_certificate(&server, APP_VERSION_TAG, &fp))
+                    {
+                        let fp_display = inspected.fingerprint_display.clone();
+                        if let Ok(mut sess) = self.session.lock() {
+                            sess.pending_certs.insert(server.clone(), inspected);
+                        }
+                        return Err(MobileError::CertTrustRequired {
+                            message: format!("首次连接请核对服务器证书指纹：{fp_display}"),
+                        });
+                    }
+                }
+                return Err(MobileError::ServerInvalid { message: detail });
+            }
+        };
+        let body = RegisterBody {
+            username: account,
+            password,
+            activation_code,
+            device_hash: Some(fp.clone()),
+            device_name: Some(self.device_name.clone()),
+        };
+        let (status, env) = self
+            .rt
+            .block_on(tls_encrypted_post_json::<RegisterBody, UserSummaryDto>(
+                &server,
+                &tls_policy,
+                "/api/v1/auth/register",
+                APP_VERSION_TAG,
+                &fp,
+                probe.clock_skew_ms,
+                &probe.api_enc_pubkey,
+                None,
+                &body,
+            ))
+            .map_err(|e| MobileError::AuthFailed { message: e })?;
+        if status != 201 && status != 200 {
+            return Err(MobileError::AuthFailed {
+                message: env
+                    .message
+                    .unwrap_or_else(|| format!("注册失败（HTTP {status}）")),
+            });
+        }
+        Ok(())
+    }
+
+    pub fn logout(&self) -> Result<MobileSnapshot, MobileError> {
+        let _ = self.disconnect();
+        let logout_ctx = {
+            let mut sess = self.session.lock().map_err(|_| MobileError::StateError {
+                message: "会话锁不可用".to_string(),
+            })?;
+            let ctx = (
+                sess.server_addr.clone(),
+                sess.access_token.take(),
+                sess.api_enc_pubkey,
+                sess.clock_skew_ms,
+            );
+            sess.creds = None;
+            ctx
+        };
+        if let (Some(server), Some(token), Some(pk), skew) = logout_ctx {
+            if let Ok((tls_policy, fp)) = self
+                .lock_core()
+                .and_then(|c| Ok((build_tls_policy(&c, &server)?, c.device.machine_id.clone())))
+            {
+                let _ = self.rt.block_on(tls_encrypted_post_json::<LogoutBody, serde_json::Value>(
+                    &server,
+                    &tls_policy,
+                    "/api/v1/auth/logout",
+                    APP_VERSION_TAG,
+                    &fp,
+                    skew,
+                    &pk,
+                    Some(&token),
+                    &LogoutBody { refresh_token: None },
+                ));
+            }
+        }
+        let snap = {
+            let mut core = self.lock_core()?;
+            core.logout(false);
+            to_mobile_snapshot(&core)
+        };
+        self.emit_snapshot(snap.clone());
+        Ok(snap)
+    }
+
+    /// Stage 1 for Android `VpnService`: dials the encrypted gateway and returns assigned
+    /// IP/DNS/MTU/routes so Kotlin can call `VpnService.Builder.establish()`.
+    pub fn dial_tunnel(&self) -> Result<MobileAssignedTunnel, MobileError> {
+        let creds = self
+            .session
+            .lock()
+            .ok()
+            .and_then(|s| s.creds.clone())
+            .ok_or_else(|| MobileError::AuthFailed {
+                message: "请先登录服务器".to_string(),
+            })?;
+        let (tls_policy, mtu, engine) = {
+            let mut core = self.lock_core()?;
+            let snap = {
+                let policy = build_tls_policy(&core, &creds.server)?;
+                let m = core.settings.effective_mtu();
+                let eng = core.settings.tunnel_engine;
+                core.apply_remote_connecting();
+                (policy, m, eng, to_mobile_snapshot(&core))
+            };
+            self.emit_snapshot(snap.3);
+            (snap.0, snap.1, snap.2)
+        };
+
+        self.emit_stage("building_tunnel", "正在建立加密隧道");
+        let dial_cfg = TunnelDialConfig {
+            server: creds.server.clone(),
+            username: creds.username.clone(),
+            pw_key: creds.pw_key,
+            machine_id: creds.machine_id.clone(),
+            requested_mtu: mtu,
+            enable_padding: true,
+            tls_policy,
+            allow_tcp_fallback: true,
+            configure_routes: false,
+            engine,
+        };
+        let dialed = self.rt.block_on(dial_tunnel(&dial_cfg)).map_err(|e| {
+            if let Ok(mut core) = self.core.lock() {
+                core.apply_remote_disconnected(&e, false);
+                self.emit_snapshot(to_mobile_snapshot(&core));
+            }
+            self.emit_stage("", "");
+            MobileError::TunnelFailed { message: e }
+        })?;
+        let assigned = dialed.assigned().clone();
+        let protocol_label = dialed.protocol_label();
+        if let Ok(mut sess) = self.session.lock() {
+            if let Some(prev) = sess.pending_dial.replace(dialed) {
+                prev.abort();
+            }
+        }
+        Ok(MobileAssignedTunnel {
+            virtual_ip: assigned.virtual_ip,
+            prefix_len: assigned.prefix_len,
+            gateway_ip: assigned.gateway_ip,
+            dns_servers: assigned.dns_servers,
+            mtu: assigned.mtu,
+            routes: assigned.routes,
+            protocol_label,
+        })
+    }
+
+    /// Stage 2 for Android `VpnService`: transfers ownership of a detached TUN fd from
+    /// `ParcelFileDescriptor.detachFd()` into the shared `stannum-core` packet pump.
+    pub fn attach_tun_fd(&self, raw_fd: i32) -> Result<MobileSnapshot, MobileError> {
+        let dialed = self
+            .session
+            .lock()
+            .ok()
+            .and_then(|mut s| s.pending_dial.take())
+            .ok_or_else(|| MobileError::StateError {
+                message: "没有待接管的隧道握手会话".to_string(),
+            })?;
+        self.emit_stage("configuring_adapter", "正在配置虚拟网卡");
+        let (ev_tx, mut ev_rx) = mpsc::channel::<TunnelEvent>(128);
+        let handle = self
+            .rt
+            .block_on(attach_raw_fd_and_start(dialed, raw_fd, ev_tx))
+            .map_err(|e| {
+                if let Ok(mut core) = self.core.lock() {
+                    core.apply_remote_disconnected(&e, false);
+                    self.emit_snapshot(to_mobile_snapshot(&core));
+                }
+                self.emit_stage("", "");
+                MobileError::TunnelFailed { message: e }
+            })?;
+        let handle = Arc::new(handle);
+        if let Ok(mut sess) = self.session.lock() {
+            sess.active_handle = Some(handle);
+        }
+
+        let core_ref = self.core.clone();
+        let sess_ref = self.session.clone();
+        let listener_ref = self.listener.clone();
+        self.rt.spawn(async move {
+            while let Some(ev) = ev_rx.recv().await {
+                match ev {
+                    TunnelEvent::Connected {
+                        protocol_label,
+                        auth,
+                        assigned,
+                        ..
+                    } => {
+                        let snap = core_ref.lock().ok().map(|mut c| {
+                            c.apply_remote_connected(&protocol_label, &auth, &assigned);
+                            to_mobile_snapshot(&c)
+                        });
+                        if let (Some(s), Ok(l)) = (snap, listener_ref.lock()) {
+                            if let Some(cb) = l.as_ref() {
+                                cb.on_stage(String::new(), String::new());
+                                cb.on_snapshot(s);
+                            }
+                        }
+                    }
+                    TunnelEvent::Telemetry(tel) => {
+                        let snap = core_ref.lock().ok().map(|mut c| {
+                            c.apply_remote_telemetry(&tel);
+                            to_mobile_snapshot(&c)
+                        });
+                        if let (Some(s), Ok(l)) = (snap, listener_ref.lock()) {
+                            if let Some(cb) = l.as_ref() {
+                                cb.on_snapshot(s);
+                            }
+                        }
+                    }
+                    TunnelEvent::QuotaUpdated(q) => {
+                        let snap = core_ref.lock().ok().map(|mut c| {
+                            c.apply_remote_quota(&q);
+                            to_mobile_snapshot(&c)
+                        });
+                        if let (Some(s), Ok(l)) = (snap, listener_ref.lock()) {
+                            if let Some(cb) = l.as_ref() {
+                                cb.on_snapshot(s);
+                            }
+                        }
+                    }
+                    TunnelEvent::Kicked(reason) => {
+                        if let Ok(mut s) = sess_ref.lock() {
+                            s.active_handle = None;
+                        }
+                        let snap = core_ref.lock().ok().map(|mut c| {
+                            c.apply_remote_disconnected(&reason, false);
+                            to_mobile_snapshot(&c)
+                        });
+                        if let Ok(l) = listener_ref.lock() {
+                            if let Some(cb) = l.as_ref() {
+                                if let Some(s) = snap {
+                                    cb.on_snapshot(s);
+                                }
+                                cb.on_disconnected(reason, false);
+                            }
+                        }
+                        break;
+                    }
+                    TunnelEvent::Disconnected { reason, unexpected } => {
+                        if let Ok(mut s) = sess_ref.lock() {
+                            s.active_handle = None;
+                        }
+                        let snap = core_ref.lock().ok().map(|mut c| {
+                            c.apply_remote_disconnected(&reason, false);
+                            to_mobile_snapshot(&c)
+                        });
+                        if let Ok(l) = listener_ref.lock() {
+                            if let Some(cb) = l.as_ref() {
+                                if let Some(s) = snap {
+                                    cb.on_snapshot(s);
+                                }
+                                cb.on_disconnected(reason, unexpected);
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        });
+        Ok(self.get_snapshot())
+    }
+
+    pub fn abort_pending_dial(&self) {
+        if let Ok(mut sess) = self.session.lock() {
+            if let Some(d) = sess.pending_dial.take() {
+                d.abort();
+            }
+        }
+        if let Ok(mut core) = self.core.lock() {
+            core.apply_remote_disconnected("VPN 授权已取消", false);
+            self.emit_snapshot(to_mobile_snapshot(&core));
+        }
+        self.emit_stage("", "");
+    }
+
+    pub fn disconnect(&self) -> MobileSnapshot {
+        let (pending, active) = match self.session.lock() {
+            Ok(mut sess) => (sess.pending_dial.take(), sess.active_handle.take()),
+            Err(_) => (None, None),
+        };
+        if let Some(d) = pending {
+            d.abort();
+        }
+        if let Some(h) = active {
+            self.rt.block_on(h.disconnect());
+        }
+        let snap = match self.core.lock() {
+            Ok(mut core) => {
+                core.apply_remote_disconnected("隧道已销毁", false);
+                to_mobile_snapshot(&core)
+            }
+            Err(_) => to_mobile_snapshot(&CoreState::default()),
+        };
+        self.emit_stage("", "");
+        self.emit_snapshot(snap.clone());
+        snap
+    }
+
+    pub fn update_settings(
+        &self,
+        engine: MobileTunnelEngine,
+        tunnel_mode: MobileTunnelMode,
+        tls_verify: bool,
+        auto_reconnect: bool,
+        mtu_optimize: bool,
+        language: String,
+    ) -> Result<MobileSnapshot, MobileError> {
+        let snap = {
+            let mut core = self.lock_core()?;
+            let mut next = core.settings.clone();
+            let target_engine: TunnelEngine = engine.into();
+            if target_engine != core.settings.tunnel_engine
+                && core.connection.status != ConnectionStatus::Offline
+            {
+                return Err(MobileError::InvalidInput {
+                    message: "仅允许在未连接状态下切换隧道引擎".to_string(),
+                });
+            }
+            next.tunnel_engine = target_engine;
+            next.tunnel_mode = tunnel_mode.into();
+            next.tls_verify = tls_verify;
+            next.auto_reconnect = auto_reconnect;
+            next.network_optimize_mtu = mtu_optimize;
+            next.language = language;
+            core.update_settings(next)
+                .map_err(|e| MobileError::InvalidInput { message: e })?;
+            to_mobile_snapshot(&core)
+        };
+        self.emit_snapshot(snap.clone());
+        Ok(snap)
+    }
+
+    pub fn remove_server_history(&self, host: String) -> MobileSnapshot {
+        let snap = match self.core.lock() {
+            Ok(mut core) => {
+                core.remove_server_history(&host);
+                to_mobile_snapshot(&core)
+            }
+            Err(_) => to_mobile_snapshot(&CoreState::default()),
+        };
+        self.emit_snapshot(snap.clone());
+        snap
+    }
+
+    pub fn get_pending_cert_challenge(&self, server: String) -> Option<MobileCertChallenge> {
+        let key = normalize_server_address(&server);
+        self.session
+            .lock()
+            .ok()
+            .and_then(|s| s.pending_certs.get(&key).map(to_mobile_cert_challenge))
+    }
+
+    pub fn trust_server_certificate(
+        &self,
+        server: String,
+        expected_spki_sha256: String,
+    ) -> Result<MobileSnapshot, MobileError> {
+        let key = normalize_server_address(&server);
+        let inspected = {
+            let mut sess = self.session.lock().map_err(|_| MobileError::StateError {
+                message: "会话锁不可用".to_string(),
+            })?;
+            sess.pending_certs
+                .remove(&key)
+                .ok_or_else(|| MobileError::InvalidInput {
+                    message: "待确认的服务器证书已过期，请重试".to_string(),
+                })?
+        };
+        if !inspected
+            .spki_sha256
+            .eq_ignore_ascii_case(expected_spki_sha256.trim())
+        {
+            return Err(MobileError::CertMismatch {
+                message: "待确认的服务器证书指纹不匹配，已拒绝保存".to_string(),
+            });
+        }
+        let snap = {
+            let mut core = self.lock_core()?;
+            core.trust_server_certificate(inspected)
+                .map_err(|e| MobileError::StateError { message: e })?;
+            to_mobile_snapshot(&core)
+        };
+        self.emit_snapshot(snap.clone());
+        Ok(snap)
+    }
+
+    pub fn reject_server_certificate(&self, server: String) {
+        let key = normalize_server_address(&server);
+        if let Ok(mut sess) = self.session.lock() {
+            sess.pending_certs.remove(&key);
+        }
+    }
+
+    pub fn export_logs(&self) -> Result<String, MobileError> {
+        let mut core = self.lock_core()?;
+        core.export_logs()
+            .map(|r| r.path)
+            .map_err(|e| MobileError::StateError { message: e })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("stannum-android-ffi-{label}-{nanos}"))
+    }
+
+    #[test]
+    fn mobile_client_persists_settings_and_aligns_version() {
+        let root = temp_dir("settings");
+        let data = root.join("data");
+        let logs = root.join("logs");
+        let client = StannumMobileClient::new(
+            data.to_string_lossy().to_string(),
+            logs.to_string_lossy().to_string(),
+            "SN-AND-0123456789ABCDEF0123456789ABCDEF".to_string(),
+            "Pixel 9 Pro".to_string(),
+        );
+        assert_eq!(client.app_version_tag(), APP_VERSION_TAG);
+        let init = client.get_snapshot();
+        assert_eq!(init.machine_id, "SN-AND-0123456789ABCDEF0123456789ABCDEF");
+        assert_eq!(init.engine, MobileTunnelEngine::Stp);
+        assert_eq!(init.tunnel_mode, MobileTunnelMode::Global);
+
+        let updated = client
+            .update_settings(
+                MobileTunnelEngine::Wg,
+                MobileTunnelMode::Rule,
+                false,
+                true,
+                true,
+                "en-US".to_string(),
+            )
+            .expect("offline engine switch must succeed");
+        assert_eq!(updated.engine, MobileTunnelEngine::Wg);
+        assert_eq!(updated.tunnel_mode, MobileTunnelMode::Rule);
+        assert!(!updated.tls_verify);
+        assert!(updated.auto_reconnect);
+        assert!(updated.mtu_optimize);
+
+        // Reload in a fresh client instance to verify persistence under data_dir.
+        let reloaded = StannumMobileClient::new(
+            data.to_string_lossy().to_string(),
+            logs.to_string_lossy().to_string(),
+            "SN-AND-0123456789ABCDEF0123456789ABCDEF".to_string(),
+            "Pixel 9 Pro".to_string(),
+        );
+        let snap2 = reloaded.get_snapshot();
+        assert_eq!(snap2.engine, MobileTunnelEngine::Wg);
+        assert_eq!(snap2.tunnel_mode, MobileTunnelMode::Rule);
+        assert!(!snap2.tls_verify);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn mobile_client_rejects_engine_switch_when_connected() {
+        let root = temp_dir("lock");
+        let client = StannumMobileClient::new(
+            root.join("data").to_string_lossy().to_string(),
+            root.join("logs").to_string_lossy().to_string(),
+            "SN-AND-TEST".to_string(),
+            "Pixel 9".to_string(),
+        );
+        client.lock_core().unwrap().connection.status = ConnectionStatus::Online;
+        let err = client.update_settings(
+            MobileTunnelEngine::Wg,
+            MobileTunnelMode::Global,
+            true,
+            false,
+            false,
+            "system".to_string(),
+        );
+        assert!(matches!(err, Err(MobileError::InvalidInput { .. })));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn mobile_client_trusts_encrypts_and_persists_certs() {
+        let root = temp_dir("certs");
+        let data = root.join("data");
+        let logs = root.join("logs");
+        let client = StannumMobileClient::new(
+            data.to_string_lossy().to_string(),
+            logs.to_string_lossy().to_string(),
+            "SN-AND-CERTS".to_string(),
+            "Pixel 9".to_string(),
+        );
+        let cert_hex = stannum_protocol::encode_hex(&[0x11; 32]).to_ascii_uppercase();
+        let spki_hex = stannum_protocol::encode_hex(&[0x77; 32]).to_ascii_uppercase();
+        let inspected = InspectedServerCert {
+            server: "192.168.100.10:4433".to_string(),
+            server_name: "Branch".to_string(),
+            subject: "CN=Branch".to_string(),
+            issuer: "CN=Stannum Private Root CA".to_string(),
+            not_before: "2027-01-01 00:00:00 UTC".to_string(),
+            not_after: "2028-01-01 00:00:00 UTC".to_string(),
+            sans: vec!["192.168.100.10".to_string()],
+            cert_sha256: cert_hex,
+            spki_sha256: spki_hex.clone(),
+            fingerprint_display: stannum_protocol::format_short_fingerprint(&spki_hex),
+            leaf_cert_der: vec![0x30, 0x82, 0x01, 0x00],
+            chain_pem: "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".to_string(),
+        };
+        client
+            .session
+            .lock()
+            .unwrap()
+            .pending_certs
+            .insert("192.168.100.10:4433".to_string(), inspected);
+        assert!(client
+            .get_pending_cert_challenge("192.168.100.10:4433".to_string())
+            .is_some());
+
+        let _snap = client
+            .trust_server_certificate("192.168.100.10:4433".to_string(), spki_hex)
+            .expect("trust cert");
+        assert!(root.join("certs").join("index.sidx").exists());
+
+        let reloaded = StannumMobileClient::new(
+            data.to_string_lossy().to_string(),
+            logs.to_string_lossy().to_string(),
+            "SN-AND-CERTS".to_string(),
+            "Pixel 9".to_string(),
+        );
+        assert!(reloaded
+            .lock_core()
+            .unwrap()
+            .has_trusted_cert_for_server("192.168.100.10:4433")
+            .unwrap());
+        let _ = fs::remove_dir_all(&root);
+    }
+}

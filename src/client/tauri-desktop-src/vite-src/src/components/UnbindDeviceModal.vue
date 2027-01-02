@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { NButton, NInput, NModal } from 'naive-ui';
-
-const CONFIRM_PHRASE = '确认解绑';
+import { AlertCircleOutline, CloseOutline } from '@vicons/ionicons5';
+import { NButton, NIcon, NInput, NModal } from 'naive-ui';
+import { useI18n } from '../i18n';
 
 const props = defineProps<{
   show: boolean;
@@ -14,8 +14,10 @@ const emit = defineEmits<{
   confirm: [];
 }>();
 
+const { t } = useI18n();
 const inputText = ref('');
-const canConfirm = computed(() => inputText.value.trim() === CONFIRM_PHRASE);
+const confirmPhrase = computed(() => t('unbind.confirmPhrase'));
+const canConfirm = computed(() => inputText.value.trim() === confirmPhrase.value);
 
 watch(
   () => props.show,
@@ -38,34 +40,27 @@ function handleConfirm() {
   >
     <div class="sn-modal-card">
       <div class="sn-modal-header">
-        <span>解除机器绑定</span>
+        <span>{{ t('unbind.title') }}</span>
         <button
           type="button"
           class="sn-modal-close"
-          aria-label="关闭"
+          :aria-label="t('common.close')"
           @click="emit('update:show', false)"
         >
-          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-          </svg>
+          <NIcon :size="15"><CloseOutline /></NIcon>
         </button>
       </div>
 
       <div class="sn-modal-body">
         <div class="sn-modal-prompt">
           <span class="sn-modal-icon-badge is-danger" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="10" cy="10" r="7.5" />
-              <line x1="10" y1="6.8" x2="10" y2="10.8" />
-              <circle cx="10" cy="13.5" r="0.6" fill="currentColor" stroke="none" />
-            </svg>
+            <NIcon :size="18"><AlertCircleOutline /></NIcon>
           </span>
-          <span>此操作每月仅限执行 {{ props.unbindQuota ?? 1 }} 次</span>
+          <span>{{ t('unbind.limit', { quota: props.unbindQuota ?? 1 }) }}</span>
         </div>
 
         <div style="font-size: 13px;">
-          解除绑定后需要重启软件。请输入「<strong>确认解绑</strong>」以继续：
+          {{ t('unbind.descPrefix') }}<strong>{{ confirmPhrase }}</strong>{{ t('unbind.descSuffix') }}
         </div>
 
         <NInput
@@ -78,7 +73,7 @@ function handleConfirm() {
             spellcheck: 'false',
             name: 'unbind-confirm',
           }"
-          placeholder="请输入：确认解绑"
+          :placeholder="t('unbind.placeholder', { phrase: confirmPhrase })"
           @keyup.enter="handleConfirm"
         />
       </div>
@@ -89,7 +84,7 @@ function handleConfirm() {
           size="small"
           @click="emit('update:show', false)"
         >
-          取消
+          {{ t('common.cancel') }}
         </NButton>
         <NButton
           class="sn-btn-action"
@@ -98,7 +93,7 @@ function handleConfirm() {
           :disabled="!canConfirm"
           @click="handleConfirm"
         >
-          确认解绑
+          {{ t('unbind.confirm') }}
         </NButton>
       </div>
     </div>

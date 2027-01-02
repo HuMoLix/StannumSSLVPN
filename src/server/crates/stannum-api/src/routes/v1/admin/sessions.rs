@@ -5,7 +5,7 @@ use stannum_domain::TokenClaims;
 
 use crate::dto::session::{KickResultDto, SessionRecord};
 use crate::error::ApiResult;
-use crate::response::ApiResponse;
+use crate::response::{self, ApiResponse};
 use crate::state::ApiState;
 
 pub fn router() -> Router<ApiState> {
@@ -17,7 +17,7 @@ pub fn router() -> Router<ApiState> {
 async fn list_sessions(
     State(state): State<ApiState>,
 ) -> ApiResult<Json<ApiResponse<Vec<SessionRecord>>>> {
-    Ok(ApiResponse::ok(
+    Ok(response::ok(
         state.services.sessions.list_all_sessions().await?,
     ))
 }
@@ -32,7 +32,7 @@ async fn kick_session(
         .sessions
         .kick_session(&claims.sub, &session_id)
         .await?;
-    Ok(ApiResponse::ok(KickResultDto {
+    Ok(response::ok(KickResultDto {
         target: session_id,
         kicked: usize::from(ok),
     }))

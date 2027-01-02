@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { NButton, NModal } from 'naive-ui';
+import { CloseOutline } from '@vicons/ionicons5';
+import { NButton, NIcon, NModal } from 'naive-ui';
+import { useI18n } from '../i18n';
 import type { LicenseKeyRecord } from '../types';
 
 defineProps<{
@@ -11,6 +13,8 @@ const emit = defineEmits<{
   'update:show': [value: boolean];
   copy: [text: string, label: string];
 }>();
+
+const { t, formatLicenseDuration } = useI18n();
 
 function formatDateTime(raw: string): string {
   const m = raw.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})/);
@@ -27,17 +31,14 @@ function formatDateTime(raw: string): string {
   >
     <div class="sn-modal-card is-wide">
       <div class="sn-modal-header">
-        <span>历史激活密钥</span>
+        <span>{{ t('licenseHistory.title') }}</span>
         <button
           type="button"
           class="sn-modal-close"
-          aria-label="关闭"
+          :aria-label="t('common.close')"
           @click="emit('update:show', false)"
         >
-          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-          </svg>
+          <NIcon :size="15"><CloseOutline /></NIcon>
         </button>
       </div>
 
@@ -45,10 +46,10 @@ function formatDateTime(raw: string): string {
         <table v-if="records.length > 0" class="license-history-table">
           <thead>
             <tr>
-              <th>序号</th>
-              <th>激活密钥</th>
-              <th>激活时间</th>
-              <th>激活时长</th>
+              <th>{{ t('licenseHistory.colIndex') }}</th>
+              <th>{{ t('licenseHistory.colKey') }}</th>
+              <th>{{ t('licenseHistory.colTime') }}</th>
+              <th>{{ t('licenseHistory.colDuration') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -58,18 +59,18 @@ function formatDateTime(raw: string): string {
                 <button
                   type="button"
                   class="license-key-copy"
-                  title="点击复制激活密钥"
-                  @click="emit('copy', item.licenseKey, '激活密钥')"
+                  :title="t('licenseHistory.copyTitle')"
+                  @click="emit('copy', item.licenseKey, t('profile.copyKeyLabel'))"
                 >
                   {{ item.licenseKey }}
                 </button>
               </td>
               <td class="sn-mono">{{ formatDateTime(item.activatedAt) }}</td>
-              <td class="sn-mono">{{ item.duration }}</td>
+              <td class="sn-mono">{{ formatLicenseDuration(item.duration) }}</td>
             </tr>
           </tbody>
         </table>
-        <div v-else class="license-history-empty">暂无历史激活密钥记录</div>
+        <div v-else class="license-history-empty">{{ t('licenseHistory.empty') }}</div>
       </div>
 
       <div class="sn-modal-footer">
@@ -79,7 +80,7 @@ function formatDateTime(raw: string): string {
           type="primary"
           @click="emit('update:show', false)"
         >
-          关闭
+          {{ t('common.close') }}
         </NButton>
       </div>
     </div>

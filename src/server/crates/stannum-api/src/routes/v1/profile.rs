@@ -5,7 +5,7 @@ use stannum_domain::TokenClaims;
 
 use crate::dto::profile::UserProfileView;
 use crate::error::ApiResult;
-use crate::response::ApiResponse;
+use crate::response::{self, ApiResponse};
 use crate::state::ApiState;
 
 pub fn router() -> Router<ApiState> {
@@ -17,5 +17,5 @@ async fn get_profile(
     Extension(claims): Extension<TokenClaims>,
 ) -> ApiResult<Json<ApiResponse<UserProfileView>>> {
     let view = state.services.profile.get_profile(&claims.sub).await?;
-    Ok(ApiResponse::ok(view))
+    Ok(response::ok(view))
 }

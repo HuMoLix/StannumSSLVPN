@@ -5,7 +5,7 @@ use stannum_domain::TokenClaims;
 
 use crate::dto::device::DeviceBinding;
 use crate::error::ApiResult;
-use crate::response::ApiResponse;
+use crate::response::{self, ApiResponse};
 use crate::state::ApiState;
 
 pub fn router() -> Router<ApiState> {
@@ -18,7 +18,7 @@ async fn list_all_devices(
     State(state): State<ApiState>,
 ) -> ApiResult<Json<ApiResponse<Vec<DeviceBinding>>>> {
     let list = state.services.devices.list_all_devices().await?;
-    Ok(ApiResponse::ok(list))
+    Ok(response::ok(list))
 }
 
 async fn admin_unbind_user(
@@ -31,7 +31,7 @@ async fn admin_unbind_user(
         .devices
         .admin_unbind_user(&claims.sub, &username)
         .await?;
-    Ok(ApiResponse::ok(serde_json::json!({
+    Ok(response::ok(serde_json::json!({
         "username": username,
         "unbound": count
     })))

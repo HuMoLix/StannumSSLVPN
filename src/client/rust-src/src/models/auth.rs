@@ -29,6 +29,8 @@ pub struct LoginRequest {
 pub struct RegisterRequest {
     pub server: String,
     pub account: String,
+    #[serde(default)]
+    pub password: String,
     pub activation_code: String,
     pub agreed_terms: bool,
 }

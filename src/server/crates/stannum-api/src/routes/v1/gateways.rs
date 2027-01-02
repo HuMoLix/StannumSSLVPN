@@ -4,7 +4,7 @@ use axum::{Json, Router};
 
 use crate::dto::gateway::GatewayNode;
 use crate::error::ApiResult;
-use crate::response::ApiResponse;
+use crate::response::{self, ApiResponse};
 use crate::state::ApiState;
 
 pub fn router() -> Router<ApiState> {
@@ -15,5 +15,5 @@ async fn list_gateways(
     State(state): State<ApiState>,
 ) -> ApiResult<Json<ApiResponse<Vec<GatewayNode>>>> {
     let list = state.services.gateways.list_gateways().await?;
-    Ok(ApiResponse::ok(list))
+    Ok(response::ok(list))
 }

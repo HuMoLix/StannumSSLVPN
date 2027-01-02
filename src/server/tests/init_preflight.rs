@@ -12,7 +12,7 @@ async fn gateway_runs_init_preflight_and_exposes_summary_in_readyz() {
     cfg.tun_enabled = false;
     cfg.skip_init_check = false;
     cfg.strict_init_check = false;
-    cfg.data_file = None;
+    cfg.database_path = None;
     cfg.rate_limit_rpm = 10_000;
 
     let gw = RunningApiGateway::start(cfg)
@@ -25,13 +25,17 @@ async fn gateway_runs_init_preflight_and_exposes_summary_in_readyz() {
     assert!(!report.platform.pretty_name.is_empty());
 
     let router = common::app_router(&gw);
-    let (status, body) = common::json_request(&router, Method::GET, "/readyz", None, None).await;
+    let (status, body) =
+        common::json_request(&router, &gw.api_enc_pubkey, Method::GET, "/readyz", None, None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["status"], "ready");
-    assert_eq!(body["init"]["platform"], report.platform.pretty_name);
-    assert_eq!(body["init"]["overall"], report.overall.as_str());
-    assert_eq!(body["init"]["warnings"], report.warning_count());
-    assert_eq!(body["init"]["errors"], report.error_count());
+    assert_eq!(body["status"], "success");
+    assert_eq!(body["code"], 200);
+    assert!(body["timestamp"].as_u64().unwrap() > 1_000_000_000_000);
+    assert_eq!(body["data"]["status"], "ready");
+    assert_eq!(body["data"]["init"]["platform"], report.platform.pretty_name);
+    assert_eq!(body["data"]["init"]["overall"], report.overall.as_str());
+    assert_eq!(body["data"]["init"]["warnings"], report.warning_count());
+    assert_eq!(body["data"]["init"]["errors"], report.error_count());
 
     gw.shutdown().await;
 }
@@ -46,7 +50,7 @@ async fn strict_init_rejects_invalid_transport_configuration() {
     cfg.tun_enabled = false;
     cfg.skip_init_check = false;
     cfg.strict_init_check = true;
-    cfg.data_file = None;
+    cfg.database_path = None;
 
     let res = RunningApiGateway::start(cfg).await;
     let err = match res {

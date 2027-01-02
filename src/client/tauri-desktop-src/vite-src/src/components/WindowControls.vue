@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { NTooltip } from 'naive-ui';
 import { closeWindow, minimizeWindow } from '../api';
+import { useI18n } from '../i18n';
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <div class="sn-win-controls" role="group" aria-label="窗口控制">
+  <div class="sn-win-controls" role="group" :aria-label="t('window.controlsAria')">
     <NTooltip trigger="hover" placement="bottom" :delay="400">
       <template #trigger>
         <button
           type="button"
           class="sn-win-btn"
-          aria-label="最小化"
+          :aria-label="t('window.minimize')"
           @click="minimizeWindow"
         >
           <svg width="13" height="13" viewBox="0 0 10 10" fill="none">
@@ -18,7 +21,7 @@ import { closeWindow, minimizeWindow } from '../api';
           </svg>
         </button>
       </template>
-      最小化
+      {{ t('window.minimize') }}
     </NTooltip>
 
     <NTooltip trigger="hover" placement="bottom" :delay="400">
@@ -26,7 +29,7 @@ import { closeWindow, minimizeWindow } from '../api';
         <button
           type="button"
           class="sn-win-btn is-close"
-          aria-label="关闭"
+          :aria-label="t('window.close')"
           @click="closeWindow"
         >
           <svg width="13" height="13" viewBox="0 0 10 10" fill="none">
@@ -35,7 +38,7 @@ import { closeWindow, minimizeWindow } from '../api';
           </svg>
         </button>
       </template>
-      关闭
+      {{ t('window.close') }}
     </NTooltip>
   </div>
 </template>

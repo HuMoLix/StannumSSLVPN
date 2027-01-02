@@ -10,7 +10,8 @@ use bytes::Bytes;
 use rustls::pki_types::ServerName;
 use stannum_protocol::{
     compute_client_auth_proof, compute_server_auth_proof, constant_time_eq, random_nonce, AuthMode,
-    AuthRequest, AuthResponse, ControlFrame, PROTOCOL_VERSION,
+    AuthRequest, AuthResponse, ControlFrame, TunnelEngine, WgKeypair, WgTunnelCodec,
+    PROTOCOL_VERSION,
 };
 use tokio::net::lookup_host;
 use tokio::time::timeout;
@@ -26,10 +27,12 @@ pub enum TransportKind {
 }
 
 impl TransportKind {
-    pub fn protocol_label(self) -> &'static str {
-        match self {
-            TransportKind::Quic => "STP-1 · QUIC (TLS 1.3 / UDP)",
-            TransportKind::TlsTcp => "STP-1 · TLS 1.3 (TCP)",
+    pub fn protocol_label(self, engine: TunnelEngine) -> &'static str {
+        match (self, engine) {
+            (TransportKind::Quic, TunnelEngine::Stp1) => "STP · QUIC (TLS 1.3 / UDP)",
+            (TransportKind::TlsTcp, TunnelEngine::Stp1) => "STP · TLS 1.3 (TCP)",
+            (TransportKind::Quic, TunnelEngine::WireGuardObfs) => "WG · QUIC (TLS 1.3 / UDP)",
+            (TransportKind::TlsTcp, TunnelEngine::WireGuardObfs) => "WG · TLS 1.3 (TCP)",
         }
     }
 }
@@ -61,20 +64,55 @@ impl std::fmt::Display for DialError {
 
 pub trait ControlChannel: Send {
     fn send_control(&mut self, frame: ControlFrame) -> IoFuture<'_, Result<(), String>>;
+    fn send_control_batch(&mut self, frames: Vec<ControlFrame>) -> IoFuture<'_, Result<(), String>> {
+        Box::pin(async move {
+            for frame in frames {
+                self.send_control(frame).await?;
+            }
+            Ok(())
+        })
+    }
     fn recv_control(&mut self) -> IoFuture<'_, Result<ControlFrame, String>>;
+    fn recv_control_batch(
+        &mut self,
+        max_frames: usize,
+    ) -> IoFuture<'_, Result<Vec<ControlFrame>, String>> {
+        let _ = max_frames;
+        Box::pin(async move { Ok(vec![self.recv_control().await?]) })
+    }
 }
 
 pub trait PacketChannel: Send {
+    fn set_wireguard_mode(&mut self, _enabled: bool) {}
+    /// Maximum raw packet payload bytes that fit inside a single datagram frame.
+    fn max_payload_size(&self) -> Option<usize> {
+        None
+    }
     fn send_packet(&mut self, pkt: Bytes) -> IoFuture<'_, Result<(), String>>;
+    fn send_batch(&mut self, pkts: &[Bytes]) -> IoFuture<'_, Result<(), String>> {
+        let owned = pkts.to_vec();
+        Box::pin(async move {
+            for pkt in owned {
+                self.send_packet(pkt).await?;
+            }
+            Ok(())
+        })
+    }
     fn recv_packet(&mut self) -> IoFuture<'_, Result<Bytes, String>>;
+    fn recv_batch(&mut self, max_batch: usize) -> IoFuture<'_, Result<Vec<Bytes>, String>> {
+        let _ = max_batch;
+        Box::pin(async move { Ok(vec![self.recv_packet().await?]) })
+    }
 }
 
 pub struct DialedSession {
     pub kind: TransportKind,
+    pub engine: TunnelEngine,
     pub server_addr: SocketAddr,
     pub auth: AuthResponse,
     pub control: Box<dyn ControlChannel>,
     pub packet: Option<Box<dyn PacketChannel>>,
+    pub wg: Option<WgTunnelCodec>,
     pub close_fn: Box<dyn FnOnce() + Send>,
 }
 
@@ -153,7 +191,7 @@ pub async fn perform_client_handshake(
     cfg: &TunnelDialConfig,
     channel_binding: &[u8; 32],
     mode: AuthMode,
-) -> Result<AuthResponse, DialError> {
+) -> Result<(AuthResponse, Option<WgTunnelCodec>), DialError> {
     let hello = match timeout(Duration::from_secs(10), control.recv_control()).await {
         Ok(Ok(ControlFrame::ServerHello(h))) => h,
         Ok(Ok(_)) => {
@@ -172,6 +210,12 @@ pub async fn perform_client_handshake(
         )));
     }
 
+    let wg_kp = if mode == AuthMode::Tunnel && cfg.engine == TunnelEngine::WireGuardObfs {
+        Some(WgKeypair::generate())
+    } else {
+        None
+    };
+
     let client_nonce = random_nonce();
     let auth_proof = compute_client_auth_proof(
         &cfg.pw_key,
@@ -189,6 +233,8 @@ pub async fn perform_client_handshake(
         client_nonce,
         auth_proof,
         enable_padding: cfg.enable_padding && hello.padding_supported,
+        engine: cfg.engine,
+        wg_public_key: wg_kp.as_ref().map(|kp| kp.public_key),
     });
     control
         .send_control(req)
@@ -220,11 +266,35 @@ pub async fn perform_client_handshake(
         &hello.server_nonce,
     );
     match resp.server_proof {
-        Some(actual) if constant_time_eq(&actual, &expected_server_proof) => Ok(resp),
-        _ => Err(DialError::SecurityRejected(
-            "服务端双向通道认证失败，疑似存在中间人攻击".to_string(),
-        )),
+        Some(actual) if constant_time_eq(&actual, &expected_server_proof) => {}
+        _ => {
+            return Err(DialError::SecurityRejected(
+                "服务端双向通道认证失败，疑似存在中间人攻击".to_string(),
+            ))
+        }
     }
+
+    let wg_codec = if let Some(kp) = wg_kp {
+        if resp.engine != TunnelEngine::WireGuardObfs {
+            return Err(DialError::SecurityRejected(
+                "服务端未确认 WG 引擎协商".to_string(),
+            ));
+        }
+        let server_wg_pub = resp.wg_public_key.ok_or_else(|| {
+            DialError::SecurityRejected("服务端未返回 WireGuard 公钥".to_string())
+        })?;
+        Some(WgTunnelCodec::new(
+            kp.private_key,
+            server_wg_pub,
+            *channel_binding,
+            1,
+            Some(25),
+        ))
+    } else {
+        None
+    };
+
+    Ok((resp, wg_codec))
 }
 
 /// Dials QUIC (UDP + TLS 1.3 + RFC 9221 Datagrams) first; falls back to TLS 1.3 TCP ONLY on

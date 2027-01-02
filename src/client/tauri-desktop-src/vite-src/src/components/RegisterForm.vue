@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { NButton, NInput } from 'naive-ui';
+import { ref, watch } from 'vue';
+import { LockClosedOutline } from '@vicons/ionicons5';
+import { NButton, NIcon, NInput } from 'naive-ui';
+import { useI18n } from '../i18n';
 import type { LoginPrefs, RegisterRequest } from '../types';
 import AgreementBar from './AgreementBar.vue';
 import ServerHistoryInput from './ServerHistoryInput.vue';
@@ -8,7 +10,7 @@ import ServerHistoryInput from './ServerHistoryInput.vue';
 const props = defineProps<{
   loginPrefs: LoginPrefs;
   submitting: boolean;
-  invalidField: '' | 'server' | 'account' | 'activationCode' | 'agreement';
+  invalidField: '' | 'server' | 'account' | 'password' | 'activationCode' | 'agreement';
 }>();
 
 const emit = defineEmits<{
@@ -19,8 +21,22 @@ const emit = defineEmits<{
   removeServer: [host: string];
 }>();
 
+const { t } = useI18n();
 const server = ref(props.loginPrefs.savedServer);
+watch(
+  () => props.loginPrefs.savedServer,
+  (nextServer) => {
+    if (nextServer && nextServer !== server.value) {
+      server.value = nextServer;
+    }
+  },
+);
+
+function handleServerUpdate(_val: string) {
+  emit('clearFeedback');
+}
 const account = ref('');
+const password = ref('');
 const activationCode = ref('');
 const agreedTerms = ref(false);
 
@@ -35,6 +51,7 @@ function handleSubmit() {
   emit('submit', {
     server: server.value,
     account: account.value,
+    password: password.value,
     activationCode: activationCode.value,
     agreedTerms: agreedTerms.value,
   });
@@ -48,15 +65,17 @@ function handleSubmit() {
         v-model:value="server"
         :history="loginPrefs.serverHistory"
         :status="invalidField === 'server' ? 'error' : undefined"
+        :disabled="submitting"
         name="reg-server"
-        placeholder="请输入服务器地址"
-        @update:value="emit('clearFeedback')"
+        :placeholder="t('login.serverPlaceholder')"
+        @update:value="handleServerUpdate"
         @remove="handleRemoveServer"
       />
 
       <NInput
         v-model:value="account"
         type="text"
+        :disabled="submitting"
         :input-props="{
           autocomplete: 'off',
           spellcheck: 'false',
@@ -64,7 +83,7 @@ function handleSubmit() {
           'aria-autocomplete': 'none',
         }"
         :status="invalidField === 'account' ? 'error' : undefined"
-        placeholder="请输入账号"
+        :placeholder="t('login.accountPlaceholder')"
         clearable
         @update:value="emit('clearFeedback')"
       >
@@ -79,15 +98,36 @@ function handleSubmit() {
       </NInput>
 
       <NInput
+        v-model:value="password"
+        type="password"
+        show-password-on="click"
+        :disabled="submitting"
+        :input-props="{
+          autocomplete: 'new-password',
+          name: 'reg-password',
+        }"
+        :status="invalidField === 'password' ? 'error' : undefined"
+        :placeholder="t('register.passwordPlaceholder')"
+        @update:value="emit('clearFeedback')"
+      >
+        <template #prefix>
+          <span class="login-input-icon" aria-hidden="true">
+            <NIcon :size="15"><LockClosedOutline /></NIcon>
+          </span>
+        </template>
+      </NInput>
+
+      <NInput
         v-model:value="activationCode"
         type="text"
+        :disabled="submitting"
         :input-props="{
           autocomplete: 'off',
           spellcheck: 'false',
           name: 'reg-activation-code',
         }"
         :status="invalidField === 'activationCode' ? 'error' : undefined"
-        placeholder="请输入激活码"
+        :placeholder="t('register.activationPlaceholder')"
         clearable
         @update:value="emit('clearFeedback')"
       >
@@ -104,7 +144,7 @@ function handleSubmit() {
 
     <div class="register-meta-row">
       <button type="button" class="sn-link-btn" @click="emit('backToLogin')">
-        返回登录
+        {{ t('register.backToLogin') }}
       </button>
     </div>
 
@@ -115,7 +155,7 @@ function handleSubmit() {
       :loading="submitting"
       :disabled="submitting"
     >
-      {{ submitting ? '注册中' : '激活并注册' }}
+      {{ submitting ? t('register.submitting') : t('register.submit') }}
     </NButton>
 
     <AgreementBar

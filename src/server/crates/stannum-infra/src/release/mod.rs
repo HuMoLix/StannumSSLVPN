@@ -1,6 +1,6 @@
 use stannum_app::ReleaseProvider;
-use stannum_domain::{now_unix_secs, ReleaseCheckInfo, ServerHiInfo};
-use stannum_protocol::{PROTOCOL_VERSION, STANNUM_PROTOCOL_NAME, STANNUM_SERVER_SERVICE};
+use stannum_domain::{ClientVersionContext, ReleaseCheckInfo, ServerHiInfo};
+use stannum_protocol::{now_unix_ms, PROTOCOL_VERSION, STANNUM_PROTOCOL_NAME, STANNUM_SERVER_SERVICE};
 
 use crate::config::ServerConfig;
 
@@ -9,6 +9,8 @@ pub struct ConfigReleaseProvider {
     server_version: String,
     min_client_version: String,
     latest_client_version: String,
+    required_client_version: String,
+    force_update_below_latest: bool,
     transports: Vec<String>,
 }
 
@@ -21,18 +23,94 @@ impl ConfigReleaseProvider {
         if cfg.enable_tls_tcp {
             transports.push("tls-tcp".to_string());
         }
+        if cfg.enable_quic || cfg.enable_tls_tcp {
+            transports.push("wg-obfs".to_string());
+        }
+        let required_client_version = if cfg.required_client_version.trim().is_empty() {
+            cfg.latest_client_version.clone()
+        } else {
+            cfg.required_client_version.clone()
+        };
         Self {
             server_name: cfg.server_name.clone(),
             server_version: cfg.server_version.clone(),
             min_client_version: cfg.min_client_version.clone(),
             latest_client_version: cfg.latest_client_version.clone(),
+            required_client_version,
+            force_update_below_latest: cfg.force_update_below_latest,
             transports,
         }
+    }
+
+    fn evaluate_version(&self, ctx: &ClientVersionContext) -> (bool, bool, Option<String>, String) {
+        let client_ver = ctx.client_version.trim();
+        if let Some(pv) = ctx.protocol_version {
+            if pv != PROTOCOL_VERSION {
+                return (
+                    true,
+                    true,
+                    Some("protocol_mismatch".to_string()),
+                    format!(
+                        "协议版本不匹配（客户端 v{pv}，服务器要求 v{PROTOCOL_VERSION}），请立即更新客户端"
+                    ),
+                );
+            }
+        }
+        if !self.min_client_version.trim().is_empty()
+            && is_older(client_ver, &self.min_client_version)
+        {
+            return (
+                true,
+                true,
+                Some("version_too_old".to_string()),
+                format!(
+                    "客户端版本过低（当前 {client_ver}，最低要求 {}），请立即更新客户端",
+                    self.min_client_version
+                ),
+            );
+        }
+        if self.force_update_below_latest
+            && !self.latest_client_version.trim().is_empty()
+            && is_older(client_ver, &self.latest_client_version)
+        {
+            return (
+                true,
+                true,
+                Some("policy_required".to_string()),
+                format!(
+                    "服务器已启用强制更新策略（当前 {client_ver}，目标版本 {}），请立即更新客户端",
+                    self.latest_client_version
+                ),
+            );
+        }
+        if !self.latest_client_version.trim().is_empty()
+            && is_older(client_ver, &self.latest_client_version)
+        {
+            return (
+                true,
+                false,
+                None,
+                format!(
+                    "发现推荐更新版本 {}（当前 {client_ver}）",
+                    self.latest_client_version
+                ),
+            );
+        }
+        (
+            false,
+            false,
+            None,
+            format!("当前已是最新版本 {client_ver}"),
+        )
     }
 }
 
 impl ReleaseProvider for ConfigReleaseProvider {
-    fn server_hi(&self) -> ServerHiInfo {
+    fn server_hi(&self, ctx: &ClientVersionContext) -> ServerHiInfo {
+        let now = now_unix_ms();
+        let clock_skew_ms = ctx.timestamp_ms.map(|ts| now as i64 - ts as i64).unwrap_or(0);
+        let (update_available, force_update, force_update_reason, msg) =
+            self.evaluate_version(ctx);
         ServerHiInfo {
             service: STANNUM_SERVER_SERVICE.to_string(),
             protocol: STANNUM_PROTOCOL_NAME.to_string(),
@@ -40,34 +118,28 @@ impl ReleaseProvider for ConfigReleaseProvider {
             server_version: self.server_version.clone(),
             min_client_version: self.min_client_version.clone(),
             latest_client_version: self.latest_client_version.clone(),
+            required_client_version: self.required_client_version.clone(),
             transports: self.transports.clone(),
             server_name: self.server_name.clone(),
-            server_time_unix: now_unix_secs(),
+            server_time_ms: now,
+            update_available,
+            force_update,
+            force_update_reason,
+            update_message: update_available.then_some(msg),
+            clock_skew_ms,
         }
     }
 
-    fn check_update(&self, client_version: &str) -> ReleaseCheckInfo {
-        let force_update = is_older(client_version, &self.min_client_version);
-        let has_update = is_older(client_version, &self.latest_client_version);
-        let message = if force_update {
-            format!(
-                "客户端版本过低（当前 {client_version}，最低要求 {}），请更新",
-                self.min_client_version
-            )
-        } else if has_update {
-            format!(
-                "发现新版本 {}（当前 {client_version}）",
-                self.latest_client_version
-            )
-        } else {
-            format!("当前已是最新版本 {client_version}")
-        };
+    fn check_update(&self, ctx: &ClientVersionContext) -> ReleaseCheckInfo {
+        let (has_update, force_update, force_update_reason, message) = self.evaluate_version(ctx);
         ReleaseCheckInfo {
             has_update,
-            current_version: client_version.to_string(),
+            current_version: ctx.client_version.clone(),
             latest_version: self.latest_client_version.clone(),
             min_client_version: self.min_client_version.clone(),
+            protocol_version: PROTOCOL_VERSION,
             force_update,
+            force_update_reason,
             message,
         }
     }

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { NButton, NInput, NModal } from 'naive-ui';
+import { CloseOutline } from '@vicons/ionicons5';
+import { NButton, NIcon, NInput, NModal } from 'naive-ui';
+import { useI18n } from '../i18n';
 import type { ChangePasswordRequest } from '../types';
 
 const props = defineProps<{
@@ -12,6 +14,7 @@ const emit = defineEmits<{
   submit: [req: ChangePasswordRequest];
 }>();
 
+const { t } = useI18n();
 const newPassword = ref('');
 const confirmPassword = ref('');
 const errorMsg = ref('');
@@ -29,17 +32,17 @@ watch(
 
 function handleSubmit() {
   if (newPassword.value.length < 8) {
-    errorMsg.value = '新密码长度至少为 8 位';
+    errorMsg.value = t('changePwd.errMin');
     return;
   }
   const hasAlpha = /[a-zA-Z]/.test(newPassword.value);
   const hasDigit = /\d/.test(newPassword.value);
   if (!(hasAlpha && hasDigit)) {
-    errorMsg.value = '新密码需同时包含英文字母与数字';
+    errorMsg.value = t('changePwd.errComplexity');
     return;
   }
   if (newPassword.value !== confirmPassword.value) {
-    errorMsg.value = '两次输入的新密码不一致';
+    errorMsg.value = t('changePwd.errMismatch');
     return;
   }
   errorMsg.value = '';
@@ -59,43 +62,40 @@ function handleSubmit() {
   >
     <div class="sn-modal-card">
       <div class="sn-modal-header">
-        <span>修改登录密码</span>
+        <span>{{ t('changePwd.title') }}</span>
         <button
           type="button"
           class="sn-modal-close"
-          aria-label="关闭"
+          :aria-label="t('common.close')"
           @click="emit('update:show', false)"
         >
-          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-          </svg>
+          <NIcon :size="15"><CloseOutline /></NIcon>
         </button>
       </div>
 
       <form @submit.prevent="handleSubmit">
         <div class="sn-modal-body">
           <div>
-            <label class="sn-field-label" for="sn-new-pwd">新密码</label>
+            <label class="sn-field-label" for="sn-new-pwd">{{ t('changePwd.newPwd') }}</label>
             <NInput
               v-model:value="newPassword"
               size="small"
               type="password"
               show-password-on="click"
-              placeholder="至少 8 位，包含字母与数字"
+              :placeholder="t('changePwd.newPwdPlaceholder')"
               :input-props="{ id: 'sn-new-pwd', autocomplete: 'new-password' }"
               @update:value="errorMsg = ''"
             />
           </div>
 
           <div>
-            <label class="sn-field-label" for="sn-confirm-pwd">确认新密码</label>
+            <label class="sn-field-label" for="sn-confirm-pwd">{{ t('changePwd.confirmPwd') }}</label>
             <NInput
               v-model:value="confirmPassword"
               size="small"
               type="password"
               show-password-on="click"
-              placeholder="请再次输入新密码"
+              :placeholder="t('changePwd.confirmPwdPlaceholder')"
               :input-props="{ id: 'sn-confirm-pwd', autocomplete: 'new-password' }"
               @update:value="errorMsg = ''"
               @keyup.enter="handleSubmit"
@@ -109,10 +109,10 @@ function handleSubmit() {
 
         <div class="sn-modal-footer">
           <NButton class="sn-btn-action" size="small" @click="emit('update:show', false)">
-            取消
+            {{ t('common.cancel') }}
           </NButton>
           <NButton class="sn-btn-action" size="small" type="primary" attr-type="submit">
-            确认修改
+            {{ t('changePwd.submit') }}
           </NButton>
         </div>
       </form>

@@ -14,6 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 bytes = "1"
+getifaddrs = "0.6"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "log"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }

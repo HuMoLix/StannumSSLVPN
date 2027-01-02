@@ -9,7 +9,7 @@ pub mod transport;
 pub mod tun_io;
 
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -20,15 +20,19 @@ pub use auth::{TunnelAuthBackend, UserStore, VerifiedUser};
 pub use config::{TunnelServerConfig, UserAccountConfig};
 use ipam::IpamPool;
 pub use session::{SessionRegistry, SessionSnapshot};
-pub use transport::tls_tcp::HttpsStreamHandler;
+pub use transport::tls_tcp::{HttpsStreamHandler, PrefixedStream};
 
 pub struct RunningServer {
     pub local_addr: SocketAddr,
     pub cert_sha256: [u8; 32],
     pub cert_sha256_hex: String,
+    pub spki_sha256: [u8; 32],
+    pub spki_sha256_hex: String,
+    pub ca_pem_path: Option<std::path::PathBuf>,
     pub self_signed_generated: bool,
     pub init_report: Option<init::InitReport>,
     pub sessions: Arc<SessionRegistry>,
+    pub dns_servers: Arc<RwLock<Vec<String>>>,
     shutdown_tx: watch::Sender<bool>,
     tasks: Vec<JoinHandle<()>>,
 }
@@ -126,6 +130,7 @@ impl TunnelServer {
 
         let mut cfg_resolved = config;
         cfg_resolved.listen_addr = resolved_addr;
+        let dns_servers = Arc::new(RwLock::new(cfg_resolved.dns_servers.clone()));
         let cfg_arc = Arc::new(cfg_resolved);
 
         let ctx = Arc::new(transport::ServerContext {
@@ -134,6 +139,7 @@ impl TunnelServer {
             ipam,
             sessions: sessions.clone(),
             router: router.clone(),
+            dns_servers: dns_servers.clone(),
         });
 
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -150,6 +156,8 @@ impl TunnelServer {
                 shutdown_rx.clone(),
             )));
         }
+
+        let spki_short = stannum_protocol::format_short_fingerprint(&identity.spki_sha256_hex);
 
         if let Some(listener) = tcp_listener {
             let acceptor = transport::tls_tcp::build_acceptor(
@@ -169,7 +177,10 @@ impl TunnelServer {
         info!(
             listen = %resolved_addr,
             cert_sha256 = %identity.sha256_hex,
+            spki_sha256 = %identity.spki_sha256_hex,
+            spki_short = %spki_short,
             auto_cert = identity.self_signed_generated,
+            persisted_cert = identity.persisted,
             tun = cfg_arc.tun_enabled,
             "Stannum STP-1 tunnel data plane ready"
         );
@@ -178,9 +189,13 @@ impl TunnelServer {
             local_addr: resolved_addr,
             cert_sha256: identity.sha256,
             cert_sha256_hex: identity.sha256_hex,
+            spki_sha256: identity.spki_sha256,
+            spki_sha256_hex: identity.spki_sha256_hex,
+            ca_pem_path: identity.ca_pem_path,
             self_signed_generated: identity.self_signed_generated,
             init_report,
             sessions,
+            dns_servers,
             shutdown_tx,
             tasks,
         })

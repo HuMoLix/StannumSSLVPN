@@ -3,6 +3,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use stannum_core::models::LoginPrefs;
+use zeroize::Zeroizing;
 
 const CREDENTIALS_FILE: &str = "credentials.json";
 
@@ -264,10 +265,10 @@ pub fn load_into_prefs(config_dir: &Path, prefs: &mut LoginPrefs) -> bool {
         let Some(cipher) = base64_decode(&parsed.password_dpapi_b64) else {
             return false;
         };
-        let Some(plain) = win_dpapi::decrypt(&cipher) else {
+        let Some(plain) = win_dpapi::decrypt(&cipher).map(Zeroizing::new) else {
             return false;
         };
-        let Ok(password) = String::from_utf8(plain) else {
+        let Ok(password) = String::from_utf8(plain.to_vec()) else {
             return false;
         };
         if parsed.saved_account.is_empty() || password.is_empty() {

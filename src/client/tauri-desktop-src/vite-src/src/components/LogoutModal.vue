@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { NButton, NModal } from 'naive-ui';
+import { CloseOutline, WarningOutline } from '@vicons/ionicons5';
+import { NButton, NIcon, NModal } from 'naive-ui';
+import { useI18n } from '../i18n';
 
 defineProps<{
   show: boolean;
@@ -9,6 +11,8 @@ const emit = defineEmits<{
   'update:show': [value: boolean];
   confirm: [];
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -19,33 +23,26 @@ const emit = defineEmits<{
   >
     <div class="sn-modal-card">
       <div class="sn-modal-header">
-        <span>退出登录</span>
+        <span>{{ t('logout.title') }}</span>
         <button
           type="button"
           class="sn-modal-close"
-          aria-label="关闭"
+          :aria-label="t('common.close')"
           @click="emit('update:show', false)"
         >
-          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-          </svg>
+          <NIcon :size="15"><CloseOutline /></NIcon>
         </button>
       </div>
 
       <div class="sn-modal-body">
         <div class="sn-modal-prompt">
           <span class="sn-modal-icon-badge is-warning" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 3.2L2.8 16h14.4L10 3.2Z" />
-              <line x1="10" y1="8.2" x2="10" y2="11.6" />
-              <circle cx="10" cy="14" r="0.6" fill="currentColor" stroke="none" />
-            </svg>
+            <NIcon :size="18"><WarningOutline /></NIcon>
           </span>
-          <span>确认要退出当前账号吗？</span>
+          <span>{{ t('logout.prompt') }}</span>
         </div>
         <div style="font-size: 12.5px; padding-left: 48px; margin-top: -8px;">
-          退出登录将同时断开当前 VPN 加密隧道。
+          {{ t('logout.desc') }}
         </div>
       </div>
 
@@ -55,7 +52,7 @@ const emit = defineEmits<{
           size="small"
           @click="emit('update:show', false)"
         >
-          取消
+          {{ t('common.cancel') }}
         </NButton>
         <NButton
           class="sn-btn-action"
@@ -63,7 +60,7 @@ const emit = defineEmits<{
           type="error"
           @click="emit('confirm')"
         >
-          退出登录
+          {{ t('logout.confirm') }}
         </NButton>
       </div>
     </div>

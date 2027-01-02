@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { NCheckbox } from 'naive-ui';
+import { useI18n } from '../i18n';
 
 defineProps<{
   checked: boolean;
@@ -10,6 +11,8 @@ const emit = defineEmits<{
   'update:checked': [value: boolean];
   openDoc: [doc: 'tos' | 'privacy'];
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -20,10 +23,10 @@ const emit = defineEmits<{
       :checked="checked"
       @update:checked="(val) => emit('update:checked', val)"
     >
-      我已阅读并同意
+      {{ t('agreement.prefix') }}
     </NCheckbox>
-    <button type="button" class="sn-link-btn" @click="emit('openDoc', 'tos')">用户协议</button>
-    <span class="agreement-conj">与</span>
-    <button type="button" class="sn-link-btn" @click="emit('openDoc', 'privacy')">隐私政策</button>
+    <button type="button" class="sn-link-btn" @click="emit('openDoc', 'tos')">{{ t('agreement.tos') }}</button>
+    <span class="agreement-conj">{{ t('agreement.conj') }}</span>
+    <button type="button" class="sn-link-btn" @click="emit('openDoc', 'privacy')">{{ t('agreement.privacy') }}</button>
   </div>
 </template>

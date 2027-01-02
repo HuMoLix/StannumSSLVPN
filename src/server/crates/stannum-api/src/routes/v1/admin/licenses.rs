@@ -5,7 +5,7 @@ use stannum_domain::TokenClaims;
 
 use crate::dto::admin::{DeletedDto, GenerateLicensesSpec, License};
 use crate::error::ApiResult;
-use crate::response::ApiResponse;
+use crate::response::{self, ApiResponse};
 use crate::state::ApiState;
 
 pub fn router() -> Router<ApiState> {
@@ -18,7 +18,7 @@ pub fn router() -> Router<ApiState> {
 async fn list_licenses(
     State(state): State<ApiState>,
 ) -> ApiResult<Json<ApiResponse<Vec<License>>>> {
-    Ok(ApiResponse::ok(state.services.licenses.list().await?))
+    Ok(response::ok(state.services.licenses.list().await?))
 }
 
 async fn generate_licenses(
@@ -27,7 +27,7 @@ async fn generate_licenses(
     Json(spec): Json<GenerateLicensesSpec>,
 ) -> ApiResult<Json<ApiResponse<Vec<License>>>> {
     let created = state.services.licenses.generate(&claims.sub, spec).await?;
-    Ok(ApiResponse::ok(created))
+    Ok(response::ok(created))
 }
 
 async fn revoke_license(
@@ -36,7 +36,7 @@ async fn revoke_license(
     Path(code): Path<String>,
 ) -> ApiResult<Json<ApiResponse<License>>> {
     let updated = state.services.licenses.revoke(&claims.sub, &code).await?;
-    Ok(ApiResponse::ok(updated))
+    Ok(response::ok(updated))
 }
 
 async fn delete_license(
@@ -45,5 +45,5 @@ async fn delete_license(
     Path(code): Path<String>,
 ) -> ApiResult<Json<ApiResponse<DeletedDto>>> {
     state.services.licenses.delete(&claims.sub, &code).await?;
-    Ok(ApiResponse::ok(DeletedDto { deleted: code }))
+    Ok(response::ok(DeletedDto { deleted: code }))
 }

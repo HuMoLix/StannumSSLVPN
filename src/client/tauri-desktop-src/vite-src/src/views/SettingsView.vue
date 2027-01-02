@@ -1,12 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NSwitch } from 'naive-ui';
+import { NIcon, NSelect, NSwitch, NTooltip, type SelectOption } from 'naive-ui';
+import {
+  LanguageOutline,
+  LayersOutline,
+  ShieldCheckmarkOutline,
+} from '@vicons/ionicons5';
 import SegmentedControl, { type SegmentedOption } from '../components/SegmentedControl.vue';
 import { useThemeMode, type ThemeMode } from '../composables/useThemeMode';
-import type { AppSettings, TunnelMode } from '../types';
+import { useI18n } from '../i18n';
+import type {
+  AppSettings,
+  ConnectionStatus,
+  LocaleSetting,
+  TunnelEngine,
+  TunnelMode,
+} from '../types';
 
 const props = defineProps<{
   settings: AppSettings;
+  connectionStatus: ConnectionStatus;
 }>();
 
 const emit = defineEmits<{
@@ -15,6 +28,7 @@ const emit = defineEmits<{
 }>();
 
 const { themeMode, setThemeMode } = useThemeMode();
+const { localeSetting, setLocale, t } = useI18n();
 
 type CloseBehavior = 'tray' | 'exit' | 'ask';
 
@@ -51,32 +65,61 @@ function setTunnelMode(val: string) {
   });
 }
 
-const closeOptions: SegmentedOption[] = [
-  { value: 'tray', label: '托盘' },
-  { value: 'exit', label: '退出' },
-  { value: 'ask', label: '询问' },
-];
+const engineLocked = computed(() => props.connectionStatus !== 'offline');
 
-const themeOptions: SegmentedOption[] = [
-  { value: 'system', label: '自动' },
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
-];
+function setTunnelEngine(val: string) {
+  if (engineLocked.value) return;
+  const engine: TunnelEngine = val === 'wireGuardObfs' ? 'wireGuardObfs' : 'stp1';
+  if (engine === props.settings.tunnelEngine) return;
+  emit('update', {
+    ...props.settings,
+    tunnelEngine: engine,
+  });
+}
 
-const tunnelOptions: SegmentedOption[] = [
-  { value: 'rule', label: '规则代理' },
-  { value: 'global', label: '全局代理' },
-];
+function handleLocaleChange(val: string) {
+  void setLocale(val as LocaleSetting);
+}
+
+const closeOptions = computed<SegmentedOption[]>(() => [
+  { value: 'tray', label: t('settings.closeTray') },
+  { value: 'exit', label: t('settings.closeExit') },
+  { value: 'ask', label: t('settings.closeAsk') },
+]);
+
+const themeOptions = computed<SegmentedOption[]>(() => [
+  { value: 'system', label: t('settings.themeSystem') },
+  { value: 'light', label: t('settings.themeLight') },
+  { value: 'dark', label: t('settings.themeDark') },
+]);
+
+const tunnelOptions = computed<SegmentedOption[]>(() => [
+  { value: 'rule', label: t('conn.routeRule') },
+  { value: 'global', label: t('conn.routeGlobal') },
+]);
+
+const engineOptions = computed<SegmentedOption[]>(() => [
+  { value: 'stp1', label: t('settings.engineStp1') },
+  { value: 'wireGuardObfs', label: t('settings.engineWgObfs') },
+]);
+
+const languageOptions = computed<SelectOption[]>(() => [
+  { label: t('lang.system'), value: 'system' },
+  { label: '简体中文', value: 'zh-CN' },
+  { label: '繁體中文', value: 'zh-TW' },
+  { label: 'English', value: 'en-US' },
+  { label: '日本語', value: 'ja-JP' },
+]);
 </script>
 
 <template>
-  <div class="sn-pane-body">
+  <div class="sn-pane-body is-settings">
     <div class="sn-pane-header">
-      <h1 class="sn-pane-title">设置</h1>
+      <h1 class="sn-pane-title">{{ t('settings.title') }}</h1>
     </div>
 
     <div class="settings-group">
-      <div class="sn-group-label">常规</div>
+      <div class="sn-group-label">{{ t('settings.groupGeneral') }}</div>
       <div class="sn-card">
         <div class="sn-list-row setting-row has-icon-tile">
           <div class="setting-left">
@@ -87,14 +130,14 @@ const tunnelOptions: SegmentedOption[] = [
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">开机自启</span>
-              <span class="setting-desc">系统登录后自动启动客户端</span>
+              <span class="setting-title">{{ t('settings.autoStart') }}</span>
+              <span class="setting-desc">{{ t('settings.autoStartDesc') }}</span>
             </div>
           </div>
           <NSwitch
             size="small"
             :value="props.settings.autoStart"
-            aria-label="开机自启"
+            :aria-label="t('settings.autoStart')"
             @update:value="(val) => emit('update', { ...props.settings, autoStart: val })"
           />
         </div>
@@ -109,14 +152,14 @@ const tunnelOptions: SegmentedOption[] = [
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">自动重连</span>
-              <span class="setting-desc">网络波动断线后自动恢复隧道</span>
+              <span class="setting-title">{{ t('settings.autoReconnect') }}</span>
+              <span class="setting-desc">{{ t('settings.autoReconnectDesc') }}</span>
             </div>
           </div>
           <NSwitch
             size="small"
             :value="props.settings.autoReconnect"
-            aria-label="自动重连"
+            :aria-label="t('settings.autoReconnect')"
             @update:value="(val) => emit('update', { ...props.settings, autoReconnect: val })"
           />
         </div>
@@ -130,14 +173,14 @@ const tunnelOptions: SegmentedOption[] = [
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">关闭窗口时</span>
-              <span class="setting-desc">点击右上角关闭按钮的默认行为</span>
+              <span class="setting-title">{{ t('settings.closeBehavior') }}</span>
+              <span class="setting-desc">{{ t('settings.closeBehaviorDesc') }}</span>
             </div>
           </div>
           <SegmentedControl
             :model-value="closeBehavior"
             :options="closeOptions"
-            aria-label="关闭窗口时"
+            :aria-label="t('settings.closeBehavior')"
             @update:model-value="setCloseBehavior"
           />
         </div>
@@ -150,23 +193,75 @@ const tunnelOptions: SegmentedOption[] = [
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">界面外观</span>
-              <span class="setting-desc">跟随系统或手动指定浅色与深色</span>
+              <span class="setting-title">{{ t('settings.theme') }}</span>
+              <span class="setting-desc">{{ t('settings.themeDesc') }}</span>
             </div>
           </div>
           <SegmentedControl
             :model-value="themeMode"
             :options="themeOptions"
-            aria-label="界面外观"
+            :aria-label="t('settings.theme')"
             @update:model-value="setTheme"
+          />
+        </div>
+
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-blue" aria-hidden="true">
+              <NIcon :size="15">
+                <LanguageOutline />
+              </NIcon>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">{{ t('settings.language') }}</span>
+              <span class="setting-desc">{{ t('settings.languageDesc') }}</span>
+            </div>
+          </div>
+          <NSelect
+            size="small"
+            style="width: 156px; flex-shrink: 0;"
+            :value="localeSetting"
+            :options="languageOptions"
+            :aria-label="t('lang.ariaLabel')"
+            @update:value="handleLocaleChange"
           />
         </div>
       </div>
     </div>
 
     <div class="settings-group">
-      <div class="sn-group-label">网络与安全</div>
+      <div class="sn-group-label">{{ t('settings.groupNetwork') }}</div>
       <div class="sn-card">
+        <div class="sn-list-row setting-row has-icon-tile">
+          <div class="setting-left">
+            <span class="sn-icon-tile is-slate" aria-hidden="true">
+              <NIcon :size="15">
+                <LayersOutline />
+              </NIcon>
+            </span>
+            <div class="setting-text">
+              <span class="setting-title">{{ t('settings.tunnelEngine') }}</span>
+              <span class="setting-desc">
+                {{ engineLocked ? t('settings.engineLockedTip') : t('settings.tunnelEngineDesc') }}
+              </span>
+            </div>
+          </div>
+          <NTooltip :disabled="!engineLocked" trigger="hover" :delay="1000">
+            <template #trigger>
+              <span>
+                <SegmentedControl
+                  :model-value="props.settings.tunnelEngine"
+                  :options="engineOptions"
+                  :disabled="engineLocked"
+                  :aria-label="t('settings.tunnelEngine')"
+                  @update:model-value="setTunnelEngine"
+                />
+              </span>
+            </template>
+            {{ t('settings.engineLockedTip') }}
+          </NTooltip>
+        </div>
+
         <div class="sn-list-row setting-row has-icon-tile">
           <div class="setting-left">
             <span class="sn-icon-tile is-indigo" aria-hidden="true">
@@ -178,8 +273,8 @@ const tunnelOptions: SegmentedOption[] = [
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">分流模式</span>
-              <span class="setting-desc">选择内网流量转发策略</span>
+              <span class="setting-title">{{ t('settings.tunnelMode') }}</span>
+              <span class="setting-desc">{{ t('settings.tunnelModeDesc') }}</span>
             </div>
           </div>
           <div class="setting-inline-controls">
@@ -191,13 +286,13 @@ const tunnelOptions: SegmentedOption[] = [
                 style="font-size: 12px;"
                 @click="emit('openSplitRules')"
               >
-                规则
+                {{ t('settings.rulesBtn') }}
               </button>
             </Transition>
             <SegmentedControl
               :model-value="props.settings.tunnelMode"
               :options="tunnelOptions"
-              aria-label="分流模式"
+              :aria-label="t('settings.tunnelMode')"
               @update:model-value="setTunnelMode"
             />
           </div>
@@ -211,14 +306,14 @@ const tunnelOptions: SegmentedOption[] = [
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">MTU 封包优化</span>
-              <span class="setting-desc">自动调整隧道 MTU 减少分片</span>
+              <span class="setting-title">{{ t('settings.mtu') }}</span>
+              <span class="setting-desc">{{ t('settings.mtuDesc') }}</span>
             </div>
           </div>
           <NSwitch
             size="small"
             :value="props.settings.networkOptimizeMtu"
-            aria-label="MTU 封包优化"
+            :aria-label="t('settings.mtu')"
             @update:value="(val) => emit('update', { ...props.settings, networkOptimizeMtu: val })"
           />
         </div>
@@ -226,20 +321,19 @@ const tunnelOptions: SegmentedOption[] = [
         <div class="sn-list-row setting-row has-icon-tile">
           <div class="setting-left">
             <span class="sn-icon-tile is-blue" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10 2.6L4.2 5v4.6c0 3.6 2.4 6.2 5.8 7.5 3.4-1.3 5.8-3.9 5.8-7.5V5L10 2.6Z" />
-                <path d="M7.6 10.1l1.7 1.7 3.2-3.4" />
-              </svg>
+              <NIcon :size="15">
+                <ShieldCheckmarkOutline />
+              </NIcon>
             </span>
             <div class="setting-text">
-              <span class="setting-title">TLS 证书验证</span>
-              <span class="setting-desc">校验网关证书有效性，建议保持开启</span>
+              <span class="setting-title">{{ t('settings.tlsVerify') }}</span>
+              <span class="setting-desc">{{ t('settings.tlsVerifyDesc') }}</span>
             </div>
           </div>
           <NSwitch
             size="small"
             :value="props.settings.tlsVerify"
-            aria-label="TLS 证书验证"
+            :aria-label="t('settings.tlsVerify')"
             @update:value="(val) => emit('update', { ...props.settings, tlsVerify: val })"
           />
         </div>
@@ -247,7 +341,7 @@ const tunnelOptions: SegmentedOption[] = [
     </div>
 
     <div class="sn-footnote">
-      <span>设置会自动保存，网络策略变更将在下次重连时生效</span>
+      <span>{{ t('settings.footnote') }}</span>
     </div>
   </div>
 </template>

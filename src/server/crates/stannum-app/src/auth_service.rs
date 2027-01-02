@@ -1,9 +1,11 @@
 use std::sync::Arc;
 
 use stannum_domain::{
-    format_datetime_now, format_expiry_after_days, now_unix_secs, DeviceBinding, DomainError,
-    DomainResult, LicenseStatus, TokenClaims, TokenKind, TokenPair, User, UserStatus, GIB,
-    ROLE_BANNED, ROLE_USER,
+    format_datetime_now, format_expiry_after_days, is_infinite_traffic, now_unix_secs,
+    role_max_devices, role_max_devices_dto, role_unbind_quota, DeviceBinding, DomainError,
+    DomainResult, LicenseStatus, TokenClaims, TokenKind, TokenPair, User, UserDeviceRecord,
+    UserStatus, GIB, LICENSE_UNLIMITED_TRAFFIC_BYTES, ROLE_BANNED, ROLE_USER,
+    UNLIMITED_DURATION_DAYS,
 };
 
 use crate::audit_service::AuditService;
@@ -56,6 +58,8 @@ impl AuthService {
         username: &str,
         password: &str,
         machine_id: Option<&str>,
+        device_name: Option<&str>,
+        login_ip: Option<&str>,
         totp_code: Option<&str>,
     ) -> DomainResult<AuthLoginOutcome> {
         let account = username.trim();
@@ -65,7 +69,7 @@ impl AuthService {
         if password.is_empty() {
             return Err(DomainError::Validation("请输入密码".to_string()));
         }
-        let user = self
+        let mut user = self
             .users
             .find_by_username(account)
             .await?
@@ -76,7 +80,9 @@ impl AuthService {
             return Err(DomainError::Unauthorized("账号或密码错误".to_string()));
         }
         if user.role == ROLE_BANNED || user.status == UserStatus::Disabled {
-            return Err(DomainError::Forbidden("该账号已被封禁".to_string()));
+            return Err(DomainError::UserBanned(
+                "该用户已经在该服务器上被封禁，请联系管理员".to_string(),
+            ));
         }
         if let Some(secret) = user.totp_secret.as_deref().filter(|s| !s.is_empty()) {
             let code = totp_code.unwrap_or("").trim();
@@ -85,13 +91,58 @@ impl AuthService {
             }
         }
 
+        let now = format_datetime_now();
+        let ip_str = login_ip.unwrap_or("").trim().to_string();
+        let dname_in = device_name.unwrap_or("").trim().to_string();
+
         if let Some(mid) = machine_id.map(str::trim).filter(|s| !s.is_empty()) {
+            if let Some(existing) = user.devices.iter_mut().find(|d| d.device_hash == mid) {
+                if existing.is_banned {
+                    return Err(DomainError::Forbidden(
+                        "该设备已被封禁，请联系管理员".to_string(),
+                    ));
+                }
+                if !dname_in.is_empty() {
+                    existing.device_name = dname_in;
+                }
+                if !ip_str.is_empty() {
+                    existing.login_ip = ip_str;
+                }
+                existing.last_seen_at = now.clone();
+            } else {
+                if let Some(limit) = role_max_devices(&user.role) {
+                    if user.devices.len() as u32 >= limit {
+                        return Err(DomainError::Forbidden(format!(
+                            "已达到当前角色允许绑定的最大设备数（{}/{}），请先解绑旧设备或联系管理员",
+                            user.devices.len(),
+                            limit
+                        )));
+                    }
+                }
+                let fallback_name = if dname_in.is_empty() {
+                    mid.chars().take(12).collect()
+                } else {
+                    dname_in
+                };
+                user.devices.push(UserDeviceRecord {
+                    device_name: fallback_name,
+                    login_ip: ip_str,
+                    is_actived: false,
+                    is_banned: false,
+                    device_hash: mid.to_string(),
+                    bound_at: now.clone(),
+                    last_seen_at: now.clone(),
+                });
+            }
+            user.bound_device_count = user.devices.len() as u32;
+            user.max_device_count = role_max_devices_dto(&user.role);
+            self.users.update(user.clone()).await?;
             self.devices
                 .upsert(DeviceBinding {
                     username: account.to_string(),
                     machine_id: mid.to_string(),
                     bound: true,
-                    last_seen_at: format_datetime_now(),
+                    last_seen_at: now,
                 })
                 .await?;
         }
@@ -105,6 +156,9 @@ impl AuthService {
         username: &str,
         password: &str,
         activation_code: &str,
+        device_hash: Option<&str>,
+        device_name: Option<&str>,
+        login_ip: Option<&str>,
     ) -> DomainResult<User> {
         let account = username.trim();
         let code = activation_code.trim();
@@ -120,31 +174,58 @@ impl AuthService {
         if code.is_empty() {
             return Err(DomainError::Validation("请输入激活码".to_string()));
         }
-        let code_upper = code.to_ascii_uppercase();
-        if !code_upper.starts_with("KEY-") || code_upper.len() < 8 {
-            return Err(DomainError::NotFound("激活码不存在".to_string()));
+        let existing = self
+            .licenses
+            .find_by_code(code)
+            .await?
+            .ok_or_else(|| DomainError::NotFound("激活码不存在".to_string()))?;
+
+        match existing.status {
+            LicenseStatus::Used => {
+                return Err(DomainError::Conflict("该激活码已被使用".to_string()));
+            }
+            LicenseStatus::Revoked => {
+                return Err(DomainError::Validation("该激活码已作废".to_string()));
+            }
+            LicenseStatus::Unused => {}
         }
 
-        let mut lic_days = 30u32;
-        let mut lic_quota_gb = 50u64;
-        let mut speed_limit_mbps = None;
-        if let Some(mut existing) = self.licenses.find_by_code(code).await? {
-            match existing.status {
-                LicenseStatus::Used => {
-                    return Err(DomainError::Conflict("该激活码已被使用".to_string()));
-                }
-                LicenseStatus::Revoked => {
-                    return Err(DomainError::Validation("该激活码已作废".to_string()));
-                }
-                LicenseStatus::Unused => {
-                    existing.status = LicenseStatus::Used;
-                    existing.used_by = Some(account.to_string());
-                    lic_days = existing.duration_days;
-                    lic_quota_gb = existing.quota_gb as u64;
-                    speed_limit_mbps = existing.speed_limit_mbps;
-                    self.licenses.update(existing).await?;
-                }
-            }
+        // Atomic conditional claim eliminates TOCTOU double-redemption races.
+        let claimed = self
+            .licenses
+            .claim_unused(code, account)
+            .await?
+            .ok_or_else(|| DomainError::Conflict("该激活码已被使用或已作废".to_string()))?;
+
+        let days_added: i32 = if claimed.unlimited_duration {
+            UNLIMITED_DURATION_DAYS
+        } else {
+            claimed.duration_days as i32
+        };
+        let bytes_added: i128 = if claimed.unlimited_traffic {
+            LICENSE_UNLIMITED_TRAFFIC_BYTES
+        } else {
+            (claimed.quota_gb as i128) * GIB
+        };
+        let now = format_datetime_now();
+
+        let mut devices = Vec::new();
+        let mid_opt = device_hash.map(str::trim).filter(|s| !s.is_empty());
+        if let Some(mid) = mid_opt {
+            let dname = device_name
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .unwrap_or_else(|| mid.chars().take(12).collect());
+            devices.push(UserDeviceRecord {
+                device_name: dname,
+                login_ip: login_ip.unwrap_or("").trim().to_string(),
+                is_actived: false,
+                is_banned: false,
+                device_hash: mid.to_string(),
+                bound_at: now.clone(),
+                last_seen_at: now.clone(),
+            });
         }
 
         let user = User {
@@ -152,19 +233,34 @@ impl AuthService {
             pw_key: self.hasher.derive_key(account, password),
             role: ROLE_USER.to_string(),
             status: UserStatus::Active,
-            unlimited: false,
-            remaining_bytes: lic_quota_gb * GIB,
-            days_remaining: lic_days as i32,
-            expires_at: format_expiry_after_days(lic_days as i32),
-            speed_limit_mbps,
-            max_device_count: 1,
-            bound_device_count: 1,
-            unbind_quota: 1,
-            unbind_remaining: 1,
+            unlimited: is_infinite_traffic(bytes_added),
+            remaining_bytes: bytes_added,
+            days_remaining: days_added,
+            expires_at: format_expiry_after_days(days_added),
+            speed_limit_override_mbs: None,
+            max_device_count: role_max_devices_dto(ROLE_USER),
+            bound_device_count: devices.len() as u32,
+            unbind_quota: role_unbind_quota(ROLE_USER),
+            unbind_remaining: role_unbind_quota(ROLE_USER),
+            devices,
             totp_secret: None,
-            created_at: format_datetime_now(),
+            created_at: now.clone(),
         };
-        self.users.insert(user.clone()).await?;
+        if let Err(err) = self.users.insert(user.clone()).await {
+            let _ = self.licenses.release_claim(&claimed.code, account).await;
+            return Err(err);
+        }
+        if let Some(mid) = mid_opt {
+            let _ = self
+                .devices
+                .upsert(DeviceBinding {
+                    username: account.to_string(),
+                    machine_id: mid.to_string(),
+                    bound: true,
+                    last_seen_at: now,
+                })
+                .await;
+        }
         let _ = self
             .audit
             .record(account, "注册账号", account, "使用激活码完成注册")
@@ -183,13 +279,19 @@ impl AuthService {
             .await?
             .ok_or_else(|| DomainError::Unauthorized("账号不存在".to_string()))?;
         if user.role == ROLE_BANNED || user.status == UserStatus::Disabled {
-            return Err(DomainError::Forbidden("该账号已被封禁".to_string()));
+            return Err(DomainError::UserBanned(
+                "该用户已经在该服务器上被封禁，请联系管理员".to_string(),
+            ));
         }
         self.token_store.revoke(&claims.jti, claims.exp).await?;
         self.tokens.issue_pair(&user.username, &user.role)
     }
 
-    pub async fn logout(&self, access_claims: &TokenClaims, refresh_token: Option<&str>) -> DomainResult<()> {
+    pub async fn logout(
+        &self,
+        access_claims: &TokenClaims,
+        refresh_token: Option<&str>,
+    ) -> DomainResult<()> {
         self.token_store
             .revoke(&access_claims.jti, access_claims.exp)
             .await?;
@@ -248,10 +350,22 @@ impl AuthService {
     }
 
     pub async fn verify_access_token(&self, token: &str) -> DomainResult<TokenClaims> {
-        let claims = self.tokens.verify(token, TokenKind::Access)?;
+        let mut claims = self.tokens.verify(token, TokenKind::Access)?;
         if self.token_store.is_revoked(&claims.jti).await? {
             return Err(DomainError::Unauthorized("访问令牌已注销".to_string()));
         }
+        let user = self
+            .users
+            .find_by_username(&claims.sub)
+            .await?
+            .ok_or_else(|| DomainError::Unauthorized("用户不存在或已失效".to_string()))?;
+        if user.role == ROLE_BANNED || user.status == UserStatus::Disabled {
+            return Err(DomainError::UserBanned(
+                "该用户已经在该服务器上被封禁，请联系管理员".to_string(),
+            ));
+        }
+        // Always reflect real-time DB role so demotions/promotions take effect immediately.
+        claims.role = user.role;
         Ok(claims)
     }
 }

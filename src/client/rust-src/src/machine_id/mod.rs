@@ -56,6 +56,39 @@ pub fn get_machine_id() -> String {
         .clone()
 }
 
+/// Returns a human-readable host/device name for binding records.
+pub fn get_device_name() -> String {
+    if let Ok(name) = std::env::var("COMPUTERNAME") {
+        let trimmed = name.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    if let Ok(name) = std::env::var("HOSTNAME") {
+        let trimmed = name.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    #[cfg(unix)]
+    if let Ok(raw) = std::fs::read_to_string("/etc/hostname") {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
+        }
+    }
+    #[cfg(target_os = "windows")]
+    if let Ok(out) = std::process::Command::new("hostname").output() {
+        if out.status.success() {
+            let trimmed = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if !trimmed.is_empty() {
+                return trimmed;
+            }
+        }
+    }
+    "Unknown-Device".to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

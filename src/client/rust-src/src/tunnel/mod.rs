@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod device;
 pub mod engine;
 pub mod probe;
@@ -9,10 +10,22 @@ use stannum_protocol::{
 };
 use tokio::sync::{watch, Mutex};
 use tokio::task::JoinHandle;
+use zeroize::Zeroize;
 
-pub use device::{ChannelDevice, ChannelDevicePeer, PacketDevice, TunDevice};
-pub use engine::{connect_tun, connect_with_device};
-pub use probe::{probe_server_hi, ServerProbeOutcome};
+pub use device::{check_virtual_adapter_ready, ChannelDevice, ChannelDevicePeer, PacketDevice, TunDevice};
+pub use engine::{
+    attach_raw_fd_and_start, attach_tun_and_start, connect_tun, connect_with_device, dial_tunnel,
+    DialedTunnel,
+};
+pub use probe::{
+    check_server_update, download_server_package_to_file, fetch_server_certificate,
+    fetch_server_update_version, is_untrusted_cert_error, probe_server_hi, tls_encrypted_post_json,
+    tls_encrypted_request, ServerProbeOutcome,
+};
+pub use routing::{default_recovery_state_path, rollback_persisted_routes};
+#[cfg(target_os = "windows")]
+pub use routing::run_tunnel_watchdog;
+pub use stannum_protocol::{ServerUpdateVersionResponse, TunnelEngine, UpdateCheckResponse};
 pub use transport::{dial_with_fallback, DialError, TransportKind};
 
 #[derive(Debug, Clone)]
@@ -26,6 +39,13 @@ pub struct TunnelDialConfig {
     pub tls_policy: TlsVerificationPolicy,
     pub allow_tcp_fallback: bool,
     pub configure_routes: bool,
+    pub engine: TunnelEngine,
+}
+
+impl Drop for TunnelDialConfig {
+    fn drop(&mut self) {
+        self.pw_key.zeroize();
+    }
 }
 
 #[derive(Debug, Clone)]

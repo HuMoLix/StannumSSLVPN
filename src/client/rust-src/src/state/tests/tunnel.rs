@@ -1,93 +1,67 @@
-use crate::models::ConnectionStatus;
-use crate::state::{CoreState, MOCK_DEFAULT_PASSWORD};
+use stannum_protocol::{QuotaSyncPayload, TunnelAssignConfig};
 
-use super::{login_request, valid_login};
+use crate::models::ConnectionStatus;
+use crate::state::CoreState;
+use crate::tunnel::TunnelTelemetrySnapshot;
+
+use super::{sample_auth_response, sample_login_request};
 
 #[test]
-fn connect_disconnect_and_tick_update_telemetry() {
+fn remote_tunnel_lifecycle_and_quota_updates() {
     let mut s = CoreState::default();
-    // Super admin has unlimited traffic and tick does not deduct remaining_bytes.
-    let admin_snap = s.login(valid_login()).unwrap();
-    assert!(admin_snap.connection.unlimited_traffic);
-    assert!(admin_snap.profile.unlimited_access);
-    let _ = s.connect().unwrap();
-    assert!(s.tick());
-    assert_eq!(s.connection.remaining_bytes, 0);
+    let auth = sample_auth_response(false);
+    let _ = s.apply_remote_login(&sample_login_request(false), &auth);
 
-    // Regular user deducts remaining_bytes on tick.
-    let demo_snap = s
-        .login(login_request("demo", MOCK_DEFAULT_PASSWORD))
-        .unwrap();
-    assert!(!demo_snap.connection.unlimited_traffic);
-    let initial_demo_remaining = demo_snap.connection.remaining_bytes;
-    assert!(!s.tick());
-    let _ = s.connect().unwrap();
-    assert!(s.tick());
-    assert_eq!(s.connection.uptime_sec, 1);
-    assert!(s.connection.down_bytes > 0);
-    let remaining_after_tick = s.connection.remaining_bytes;
-    assert!(remaining_after_tick < initial_demo_remaining);
+    let assigned = TunnelAssignConfig {
+        virtual_ip: "10.10.0.2".to_string(),
+        prefix_len: 16,
+        gateway_ip: "10.10.0.1".to_string(),
+        dns_servers: vec!["223.5.5.5".to_string()],
+        mtu: 1420,
+        routes: vec!["0.0.0.0/1".to_string(), "128.0.0.0/1".to_string()],
+    };
+    let online = s.apply_remote_connected("STP · QUIC", &auth, &assigned);
+    assert_eq!(online.connection.status, ConnectionStatus::Online);
+    assert_eq!(online.connection.virtual_ip, "10.10.0.2");
+    assert_eq!(online.connection.dns_server, "223.5.5.5");
 
-    let snap = s.disconnect();
-    assert_eq!(snap.connection.status, ConnectionStatus::Offline);
-    assert_eq!(snap.connection.remaining_bytes, remaining_after_tick);
-    assert!(!s.tick());
+    let tel = s.apply_remote_telemetry(&TunnelTelemetrySnapshot {
+        uptime_sec: 12,
+        rtt_ms: Some(15),
+        packet_loss_pct: Some(0.0),
+        up_bytes: 2048,
+        down_bytes: 8192,
+        up_kbps: 10.0,
+        down_kbps: 40.0,
+    });
+    assert_eq!(tel.connection.uptime_sec, 12);
+    assert_eq!(tel.connection.down_bytes, 8192);
 
-    let snap2 = s.connect().unwrap();
-    assert_eq!(snap2.connection.status, ConnectionStatus::Online);
+    let q = s.apply_remote_quota(&QuotaSyncPayload {
+        remaining_bytes: 512,
+        unlimited: false,
+        speed_limit_mbs: Some(50),
+    });
+    assert_eq!(q.connection.remaining_bytes, 512);
+
+    let offline = s.apply_remote_disconnected("logout", false);
+    assert_eq!(offline.connection.status, ConnectionStatus::Offline);
+    assert!(offline.connection.virtual_ip.is_empty());
 }
 
 #[test]
-fn auto_reconnect_recovers_unexpected_drop() {
+fn unexpected_disconnect_honors_auto_reconnect_toggle() {
     let mut s = CoreState::default();
-    assert!(!s.settings.auto_reconnect);
-    assert!(!s.settings.auto_start);
-    assert!(!s.settings.network_optimize_mtu);
-    assert!(!s.settings.debug_mode);
-    assert!(!s.settings.remember_close_action);
-    assert!(s.settings.tls_verify);
-
     let mut next = s.settings.clone();
     next.auto_reconnect = true;
-    let _ = s.update_settings(next);
+    let _ = s.update_settings(next).unwrap();
+    let _ = s.apply_remote_login(&sample_login_request(false), &sample_auth_response(false));
 
-    let _ = s.login(valid_login()).unwrap();
-    let _ = s.connect().unwrap();
-    let dropped = s.handle_unexpected_disconnect("mock link loss");
+    let dropped = s.handle_unexpected_disconnect("link lost");
     assert_eq!(dropped.connection.status, ConnectionStatus::Connecting);
 
-    // First backoff is 3 seconds
-    assert!(!s.tick());
-    assert!(!s.tick());
-    assert!(s.tick());
-    assert_eq!(s.connection.status, ConnectionStatus::Online);
-}
-
-#[test]
-fn auto_reconnect_respects_manual_disconnect_and_toggle_off() {
-    let mut s = CoreState::default();
-    let mut next = s.settings.clone();
-    next.auto_reconnect = true;
-    let _ = s.update_settings(next);
-    let _ = s.login(valid_login()).unwrap();
-    let _ = s.connect().unwrap();
-
-    let _ = s.disconnect();
-    for _ in 0..5 {
-        assert!(!s.tick());
-    }
-    assert_eq!(s.connection.status, ConnectionStatus::Offline);
-
-    let _ = s.connect().unwrap();
-    let _ = s.handle_unexpected_disconnect("timeout");
-    assert_eq!(s.connection.status, ConnectionStatus::Connecting);
-
-    let mut disable = s.settings.clone();
-    disable.auto_reconnect = false;
-    let snap = s.update_settings(disable);
-    assert_eq!(snap.connection.status, ConnectionStatus::Offline);
-    for _ in 0..5 {
-        assert!(!s.tick());
-    }
-    assert_eq!(s.connection.status, ConnectionStatus::Offline);
+    let mut off = s.settings.clone();
+    off.auto_reconnect = false;
+    let stopped = s.update_settings(off).unwrap();
+    assert_eq!(stopped.connection.status, ConnectionStatus::Offline);
 }

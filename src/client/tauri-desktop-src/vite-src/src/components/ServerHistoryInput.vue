@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { NInput, NPopover } from 'naive-ui';
+import { useI18n } from '../i18n';
 
 const props = defineProps<{
   value: string;
@@ -8,6 +9,7 @@ const props = defineProps<{
   placeholder?: string;
   name?: string;
   status?: 'error' | 'warning' | 'success';
+  disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -15,6 +17,7 @@ const emit = defineEmits<{
   remove: [host: string];
 }>();
 
+const { t } = useI18n();
 const open = ref(false);
 
 const filtered = computed(() => {
@@ -59,9 +62,10 @@ function handleRemove(host: string) {
             'aria-autocomplete': 'none',
           }"
           :status="status"
-          :placeholder="placeholder ?? '请输入服务器地址'"
+          :disabled="disabled"
+          :placeholder="placeholder ?? t('login.serverPlaceholder')"
           clearable
-          @focus="() => { if (history.length > 0) open = true; }"
+          @focus="() => { if (!disabled && history.length > 0) open = true; }"
           @update:value="(val) => emit('update:value', val)"
         >
           <template #prefix>
@@ -77,7 +81,8 @@ function handleRemove(host: string) {
             <button
               type="button"
               class="server-history-toggle"
-              aria-label="展开历史服务器"
+              :aria-label="t('login.serverHistoryAria')"
+              :disabled="disabled"
               @mousedown.prevent
               @click="open = !open"
             >
@@ -96,7 +101,7 @@ function handleRemove(host: string) {
       </div>
     </template>
 
-    <div class="server-history-menu" role="listbox" aria-label="已登录过的服务器">
+    <div class="server-history-menu" role="listbox" :aria-label="t('login.serverHistoryListAria')">
       <div
         v-for="host in filtered"
         :key="host"
@@ -109,8 +114,8 @@ function handleRemove(host: string) {
         <button
           type="button"
           class="server-history-del"
-          :title="`删除 ${host}`"
-          :aria-label="`删除 ${host}`"
+          :title="t('login.deleteHistoryTitle', { host })"
+          :aria-label="t('login.deleteHistoryTitle', { host })"
           @mousedown.prevent.stop
           @click.stop="handleRemove(host)"
         >

@@ -1,14 +1,6 @@
 use crate::build_info::{APP_VERSION_TAG, BUILD_DATE, BUILD_HASH};
 use crate::models::AboutInfo;
 
-pub fn mask_license_key(code: &str) -> String {
-    if let Some(last) = code.rsplit('-').next() {
-        format!("KEY-****-****-{last}")
-    } else {
-        code.to_string()
-    }
-}
-
 pub fn build_about_info() -> AboutInfo {
     AboutInfo {
         app_name: "Stannum SSLVPN".to_string(),
@@ -24,17 +16,5 @@ pub fn build_about_info() -> AboutInfo {
             "release".to_string()
         },
         runtime: "Tauri 2 · WebView2 · Rust".to_string(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn masks_license_key_preserving_last_segment() {
-        assert_eq!(mask_license_key("KEY-8F3A-92C1-OKXU"), "KEY-****-****-OKXU");
-        assert_eq!(mask_license_key("KEY-2026-DEMO-0001"), "KEY-****-****-0001");
-        assert_eq!(mask_license_key("PLAINCODE"), "KEY-****-****-PLAINCODE");
     }
 }

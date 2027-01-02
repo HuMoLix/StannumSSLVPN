@@ -13,10 +13,12 @@ const props = withDefaults(
     options: SegmentedOption[];
     size?: 'default' | 'compact';
     ariaLabel?: string;
+    disabled?: boolean;
   }>(),
   {
     size: 'default',
     ariaLabel: undefined,
+    disabled: false,
   },
 );
 
@@ -105,9 +107,14 @@ onUnmounted(() => {
   <div
     ref="containerRef"
     class="sn-segmented"
-    :class="{ 'is-compact': size === 'compact', 'is-animated': isReady }"
+    :class="{
+      'is-compact': size === 'compact',
+      'is-animated': isReady,
+      'is-disabled': disabled,
+    }"
     role="radiogroup"
     :aria-label="ariaLabel"
+    :aria-disabled="disabled ? 'true' : undefined"
   >
     <span
       class="sn-seg-thumb"
@@ -122,6 +129,7 @@ onUnmounted(() => {
       type="button"
       role="radio"
       :aria-checked="modelValue === opt.value"
+      :disabled="disabled"
       class="sn-seg-btn"
       :class="{
         'is-active': modelValue === opt.value,
@@ -129,7 +137,7 @@ onUnmounted(() => {
         'is-proxy': opt.tone === 'proxy',
         'is-block': opt.tone === 'block',
       }"
-      @click="emit('update:modelValue', opt.value)"
+      @click="!disabled && emit('update:modelValue', opt.value)"
     >
       {{ opt.label }}
     </button>

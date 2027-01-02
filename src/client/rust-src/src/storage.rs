@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::path::Path;
 
 use serde::de::DeserializeOwned;
@@ -9,6 +10,9 @@ use crate::utils::now_unix_secs;
 
 const SETTINGS_FILE: &str = "settings.json";
 const SERVER_HISTORY_FILE: &str = "server_history.json";
+const RUNTIME_LOG_FILE: &str = "stannum-runtime.log";
+const RUNTIME_LOG_OLD_FILE: &str = "stannum-runtime.old.log";
+const MAX_RUNTIME_LOG_BYTES: u64 = 5 * 1024 * 1024;
 
 fn load_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
     let raw = fs::read_to_string(path).ok()?;
@@ -42,13 +46,30 @@ pub fn save_server_history(config_dir: &Path, history: &[String]) -> Result<(), 
     save_json(config_dir, SERVER_HISTORY_FILE, &history)
 }
 
+pub fn append_runtime_log(log_dir: &Path, line: &str) {
+    if fs::create_dir_all(log_dir).is_err() {
+        return;
+    }
+    let path = log_dir.join(RUNTIME_LOG_FILE);
+    if let Ok(meta) = fs::metadata(&path) {
+        if meta.len() >= MAX_RUNTIME_LOG_BYTES {
+            let old = log_dir.join(RUNTIME_LOG_OLD_FILE);
+            let _ = fs::remove_file(&old);
+            let _ = fs::rename(&path, &old);
+        }
+    }
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
 pub fn write_diagnostic_log(
     log_dir: Option<&Path>,
     lines: &[String],
 ) -> Result<ExportLogResult, String> {
     let dir = log_dir
         .map(Path::to_path_buf)
-        .unwrap_or_else(|| std::env::temp_dir().join("stannum-sslvpn-logs"));
+        .unwrap_or_else(crate::paths::logs_dir);
     fs::create_dir_all(&dir).map_err(|e| format!("无法创建日志目录：{e}"))?;
 
     let file_name = format!("stannum-diag-{}.log", now_unix_secs());

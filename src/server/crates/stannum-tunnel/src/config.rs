@@ -3,8 +3,6 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-const GIB: u64 = 1024 * 1024 * 1024;
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UserAccountConfig {
     pub username: String,
@@ -54,6 +52,8 @@ pub struct TunnelServerConfig {
     pub enable_padding: bool,
     pub cert_pem_path: Option<PathBuf>,
     pub key_pem_path: Option<PathBuf>,
+    pub cert_storage_dir: Option<PathBuf>,
+    pub public_host: Option<String>,
     pub auto_generate_cert: bool,
     pub cert_sans: Vec<String>,
     pub tun_enabled: bool,
@@ -77,6 +77,8 @@ impl Default for TunnelServerConfig {
             enable_padding: true,
             cert_pem_path: None,
             key_pem_path: None,
+            cert_storage_dir: None,
+            public_host: None,
             auto_generate_cert: true,
             cert_sans: vec![
                 "localhost".to_string(),
@@ -87,79 +89,9 @@ impl Default for TunnelServerConfig {
             tun_name: "stannum0".to_string(),
             strict_init_check: false,
             skip_init_check: false,
-            users: default_users(),
+            users: Vec::new(),
         }
     }
-}
-
-pub fn default_users() -> Vec<UserAccountConfig> {
-    vec![
-        UserAccountConfig {
-            username: "HuMoLix".to_string(),
-            password: "123456".to_string(),
-            role: "超级管理员".to_string(),
-            unlimited: true,
-            quota_bytes: 0,
-            days_remaining: 0,
-            expires_at: "永久有效".to_string(),
-            speed_limit_mbps: None,
-            banned: false,
-            max_device_count: 5,
-            unbind_quota: 10,
-        },
-        UserAccountConfig {
-            username: "admin".to_string(),
-            password: "123456".to_string(),
-            role: "管理员".to_string(),
-            unlimited: true,
-            quota_bytes: 0,
-            days_remaining: 0,
-            expires_at: "永久有效".to_string(),
-            speed_limit_mbps: None,
-            banned: false,
-            max_device_count: 3,
-            unbind_quota: 10,
-        },
-        UserAccountConfig {
-            username: "vip".to_string(),
-            password: "123456".to_string(),
-            role: "VIP".to_string(),
-            unlimited: false,
-            quota_bytes: 200 * GIB,
-            days_remaining: 120,
-            expires_at: "2027-04-28 23:59".to_string(),
-            speed_limit_mbps: None,
-            banned: false,
-            max_device_count: 2,
-            unbind_quota: 10,
-        },
-        UserAccountConfig {
-            username: "demo".to_string(),
-            password: "123456".to_string(),
-            role: "普通用户".to_string(),
-            unlimited: false,
-            quota_bytes: 14 * GIB,
-            days_remaining: 5,
-            expires_at: "2027-01-03 18:00".to_string(),
-            speed_limit_mbps: Some(50),
-            banned: false,
-            max_device_count: 1,
-            unbind_quota: 1,
-        },
-        UserAccountConfig {
-            username: "zhangsan".to_string(),
-            password: "123456".to_string(),
-            role: "封禁".to_string(),
-            unlimited: false,
-            quota_bytes: 0,
-            days_remaining: 0,
-            expires_at: "2026-12-20 12:00".to_string(),
-            speed_limit_mbps: None,
-            banned: true,
-            max_device_count: 1,
-            unbind_quota: 1,
-        },
-    ]
 }
 
 impl TunnelServerConfig {

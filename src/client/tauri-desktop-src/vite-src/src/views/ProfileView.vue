@@ -1,10 +1,21 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { InfiniteOutline } from '@vicons/ionicons5';
+import {
+  Ban,
+  CopyOutline,
+  Diamond,
+  EyeOffOutline,
+  EyeOutline,
+  InfiniteOutline,
+  Person,
+  ShieldCheckmark,
+} from '@vicons/ionicons5';
 import { NButton, NIcon, NTooltip } from 'naive-ui';
-import avatarSmall from '../assets/figma/4c759b08fc217bf9.png';
 import { isTauri } from '../api';
+import UserAvatar from '../components/UserAvatar.vue';
+import { useI18n } from '../i18n';
 import type { ProfileInfo } from '../types';
+import { formatMaxDevices, isInfiniteDurationDays } from '../utils/limits';
 
 defineProps<{
   profile: ProfileInfo;
@@ -20,6 +31,7 @@ const emit = defineEmits<{
   copy: [text: string, label: string];
 }>();
 
+const { t, tRole } = useI18n();
 const showKey = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
@@ -62,21 +74,39 @@ function roleToneClass(role: string): string {
 <template>
   <div class="sn-pane-body">
     <div class="sn-pane-header">
-      <h1 class="sn-pane-title">个人信息</h1>
+      <h1 class="sn-pane-title">{{ t('profile.title') }}</h1>
     </div>
 
     <div class="sn-card profile-header-card">
       <div class="profile-identity">
-        <div class="profile-avatar-lg">
-          <img :src="avatarUrl ?? avatarSmall" alt="用户头像" />
+        <div class="profile-avatar-wrap">
+          <div class="profile-avatar-lg">
+            <UserAvatar :src="avatarUrl" :alt="t('common.userAvatar')" :icon-size="26" />
+          </div>
+          <NTooltip trigger="hover" :delay="1000">
+            <template #trigger>
+              <span
+                class="profile-role-badge"
+                :class="roleToneClass(profile.role)"
+                :aria-label="tRole(profile.role)"
+              >
+                <NIcon :size="11">
+                  <ShieldCheckmark v-if="profile.role === '超级管理员' || profile.role === '管理员'" />
+                  <Diamond v-else-if="profile.role === 'VIP'" />
+                  <Ban v-else-if="profile.role === '封禁'" />
+                  <Person v-else />
+                </NIcon>
+              </span>
+            </template>
+            {{ tRole(profile.role) }}
+          </NTooltip>
         </div>
         <div>
           <div class="profile-name-row">
             <span class="profile-name">{{ profile.username }}</span>
-            <span class="sn-tag-role" :class="roleToneClass(profile.role)">{{ profile.role }}</span>
           </div>
           <div class="profile-sub sn-mono">
-            已绑定 {{ profile.boundDeviceCount }} / {{ profile.maxDeviceCount }} 台设备
+            {{ t('profile.boundDevices', { bound: profile.boundDeviceCount, max: formatMaxDevices(profile.maxDeviceCount) }) }}
           </div>
         </div>
       </div>
@@ -89,20 +119,18 @@ function roleToneClass(role: string): string {
         @change="onFileSelected"
       />
       <NButton size="tiny" @click="triggerAvatarPicker">
-        修改头像
+        {{ t('profile.changeAvatar') }}
       </NButton>
     </div>
 
     <div class="profile-group">
-      <div class="sn-group-label">授权信息</div>
+      <div class="sn-group-label">{{ t('profile.groupLicense') }}</div>
       <div class="sn-card">
         <div class="sn-list-row profile-row">
-          <span class="kv-label">激活时间</span>
+          <span class="kv-label">{{ t('profile.activatedAt') }}</span>
           <span class="kv-val sn-mono is-muted">
             {{
-              profile.unlimitedAccess ||
-              profile.activatedAt === '免激活' ||
-              !profile.activatedAt
+              profile.activatedAt === '免激活' || !profile.activatedAt
                 ? '-'
                 : formatDateTime(profile.activatedAt)
             }}
@@ -110,12 +138,12 @@ function roleToneClass(role: string): string {
         </div>
 
         <div class="sn-list-row profile-row">
-          <span class="kv-label">到期时间</span>
+          <span class="kv-label">{{ t('profile.expiresAt') }}</span>
           <div class="kv-right">
             <span
-              v-if="profile.unlimitedAccess"
+              v-if="isInfiniteDurationDays(profile.daysRemaining)"
               class="kv-val sn-infinite-val"
-              aria-label="无限"
+              :aria-label="t('common.unlimited')"
             >
               <NIcon :size="19"><InfiniteOutline /></NIcon>
             </span>
@@ -126,15 +154,15 @@ function roleToneClass(role: string): string {
                 class="sn-tag-warning"
                 :class="{ 'is-expired': profile.daysRemaining <= 0 }"
               >
-                {{ profile.daysRemaining <= 0 ? '已到期' : `剩余 ${profile.daysRemaining} 天` }}
+                {{ profile.daysRemaining <= 0 ? t('profile.expired') : t('profile.daysLeft', { days: profile.daysRemaining }) }}
               </span>
             </template>
           </div>
         </div>
 
         <div class="sn-list-row profile-row">
-          <span class="kv-label">激活密钥</span>
-          <div v-if="profile.unlimitedAccess || !profile.licenseKeyFull" class="kv-right">
+          <span class="kv-label">{{ t('profile.licenseKey') }}</span>
+          <div v-if="!profile.licenseKeyFull" class="kv-right">
             <span class="kv-val sn-mono is-muted">-</span>
           </div>
           <div v-else class="kv-right">
@@ -142,48 +170,42 @@ function roleToneClass(role: string): string {
               {{ showKey ? profile.licenseKeyFull : profile.licenseKeyMasked }}
             </span>
             <div class="profile-key-actions">
-              <NTooltip trigger="hover" :delay="300">
+              <NTooltip trigger="hover" :delay="1000">
                 <template #trigger>
                   <button
                     type="button"
                     class="sn-icon-btn"
-                    :aria-label="showKey ? '隐藏密钥' : '显示密钥'"
+                    :aria-label="showKey ? t('profile.hideKey') : t('profile.showKey')"
                     @click="showKey = !showKey"
                   >
-                    <svg v-if="!showKey" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z" />
-                      <circle cx="10" cy="10" r="2.1" />
-                    </svg>
-                    <svg v-else width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M3 3l14 14" />
-                      <path d="M8.8 5.2A7.6 7.6 0 0 1 10 5c4.7 0 7.5 5 7.5 5a13 13 0 0 1-2.5 3.1" />
-                      <path d="M11.6 14.8A7.4 7.4 0 0 1 10 15c-4.7 0-7.5-5-7.5-5a13 13 0 0 1 3-3.5" />
-                    </svg>
+                    <NIcon :size="15">
+                      <EyeOutline v-if="!showKey" />
+                      <EyeOffOutline v-else />
+                    </NIcon>
                   </button>
                 </template>
-                {{ showKey ? '隐藏密钥' : '显示密钥' }}
+                {{ showKey ? t('profile.hideKey') : t('profile.showKey') }}
               </NTooltip>
 
-              <NTooltip trigger="hover" :delay="300">
+              <NTooltip trigger="hover" :delay="1000">
                 <template #trigger>
                   <button
                     type="button"
                     class="sn-icon-btn"
-                    aria-label="复制激活密钥"
-                    @click="emit('copy', profile.licenseKeyFull, '激活密钥')"
+                    :aria-label="t('profile.copyKeyAria')"
+                    @click="emit('copy', profile.licenseKeyFull, t('profile.copyKeyLabel'))"
                   >
-                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.6" />
-                      <path d="M10.5 5.5V4.3A1.3 1.3 0 0 0 9.2 3H4.3A1.3 1.3 0 0 0 3 4.3v4.9a1.3 1.3 0 0 0 1.3 1.3h1.2" />
-                    </svg>
+                    <NIcon :size="15">
+                      <CopyOutline />
+                    </NIcon>
                   </button>
                 </template>
-                复制激活密钥
+                {{ t('profile.copyKeyAria') }}
               </NTooltip>
             </div>
             <span class="link-inline-divider">
               <button type="button" class="sn-link-btn" @click="emit('openLicenseHistory')">
-                历史记录
+                {{ t('profile.licenseHistory') }}
               </button>
             </span>
           </div>
@@ -192,23 +214,23 @@ function roleToneClass(role: string): string {
     </div>
 
     <div class="profile-group">
-      <div class="sn-group-label">账户安全</div>
+      <div class="sn-group-label">{{ t('profile.groupSecurity') }}</div>
       <div class="sn-card">
         <div class="sn-list-row profile-security-row">
           <div class="setting-text">
-            <span class="setting-title">登录密码</span>
-            <span class="setting-desc">建议定期更换 8 位以上包含字母与数字的强密码</span>
+            <span class="setting-title">{{ t('profile.loginPassword') }}</span>
+            <span class="setting-desc">{{ t('profile.loginPasswordDesc') }}</span>
           </div>
           <NButton size="tiny" @click="emit('openChangePassword')">
-            修改密码
+            {{ t('profile.changePassword') }}
           </NButton>
         </div>
       </div>
     </div>
 
     <div class="sn-footnote sn-mono">
-      <span class="sn-selectable">设备识别码 {{ machineId }}</span>
-      <span>如需更换授权请联系管理员</span>
+      <span class="sn-selectable">{{ t('profile.machineId', { id: machineId }) }}</span>
+      <span>{{ t('profile.contactAdmin') }}</span>
     </div>
   </div>
 </template>

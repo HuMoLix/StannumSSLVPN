@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { InfiniteOutline } from '@vicons/ionicons5';
-import { NIcon } from 'naive-ui';
-import type { ConnectionInfo, ProxyMode, TunnelMode } from '../types';
+import { NIcon, NSpin } from 'naive-ui';
+import type { TunnelStageEvent } from '../api';
+import { useI18n } from '../i18n';
+import type { ConnectionInfo, ProxyMode, TunnelEngine, TunnelMode } from '../types';
+import { isInfiniteTrafficBytes } from '../utils/limits';
 
 const props = defineProps<{
   connection: ConnectionInfo;
   tunnelMode: TunnelMode;
+  tunnelEngine: TunnelEngine;
   splitRulesCount: number;
   splitDefaultAction: ProxyMode;
   busy?: boolean;
+  connectStage?: TunnelStageEvent | null;
 }>();
 
 const emit = defineEmits<{
@@ -19,11 +24,31 @@ const emit = defineEmits<{
   openSplitRules: [];
 }>();
 
+const { t } = useI18n();
+const stagedConnecting = computed(() => Boolean(props.connectStage?.stage));
+const stageConnected = computed(() => props.connectStage?.stage === 'connected');
+const stageStepNumber = computed(() => {
+  switch (props.connectStage?.stage) {
+    case 'checking_adapter':
+      return 1;
+    case 'fetching_config':
+      return 2;
+    case 'building_tunnel':
+      return 3;
+    case 'configuring_adapter':
+      return 4;
+    case 'connected':
+      return 5;
+    default:
+      return 0;
+  }
+});
 const online = computed(() => props.connection.status === 'online');
 const connecting = computed(() => props.connection.status === 'connecting');
 const disconnecting = computed(() => props.connection.status === 'disconnecting');
 
 const pillClass = computed(() => {
+  if (stagedConnecting.value) return stageConnected.value ? 'is-online' : 'is-connecting';
   if (online.value) return 'is-online';
   if (connecting.value) return 'is-connecting';
   if (disconnecting.value) return 'is-disconnecting';
@@ -31,14 +56,17 @@ const pillClass = computed(() => {
 });
 
 const pillText = computed(() => {
+  if (stagedConnecting.value && props.connectStage) {
+    return props.connectStage.message;
+  }
   if (online.value) {
     const rtt = props.connection.rttMs ?? 0;
     const loss = (props.connection.packetLossPct ?? 0).toFixed(1);
-    return `延迟 ${rtt} ms · 丢包 ${loss}%`;
+    return t('conn.pillOnline', { rtt, loss });
   }
-  if (connecting.value) return '正在重连...';
-  if (disconnecting.value) return '正在断开...';
-  return '未连接';
+  if (connecting.value) return t('conn.pillConnecting');
+  if (disconnecting.value) return t('conn.pillDisconnecting');
+  return t('status.offline');
 });
 
 const formattedDuration = computed(() => {
@@ -50,13 +78,21 @@ const formattedDuration = computed(() => {
 });
 
 const heroTitle = computed(() => {
-  if (online.value) return '已建立安全隧道';
-  if (connecting.value) return '正在重连隧道';
-  if (disconnecting.value) return '正在断开隧道';
-  return '隧道未连接';
+  if (stagedConnecting.value && props.connectStage) {
+    return props.connectStage.message;
+  }
+  if (online.value) return t('conn.heroOnline');
+  if (connecting.value) return t('conn.heroConnecting');
+  if (disconnecting.value) return t('conn.heroDisconnecting');
+  return t('conn.heroOffline');
 });
 
 const serverDisplay = computed(() => props.connection.serverAddress || '—');
+const engineDisplay = computed(() =>
+  props.tunnelEngine === 'wireGuardObfs'
+    ? t('settings.engineWgObfs')
+    : t('settings.engineStp1'),
+);
 const defaultActionLabel = computed(() => {
   if (props.splitDefaultAction === 'proxy') return 'Proxy';
   if (props.splitDefaultAction === 'block') return 'Block';
@@ -92,7 +128,12 @@ const upTotal = computed(() =>
 const downTotal = computed(() =>
   online.value ? formatTotalParts(props.connection.downBytes) : { num: '0.0', unit: 'KB' },
 );
-const remainingTotal = computed(() => formatTotalParts(Math.max(0, props.connection.remainingBytes ?? 0)));
+const remainingTotal = computed(() => {
+  const raw = props.connection.remainingBytes ?? 0;
+  const neg = raw < 0;
+  const parts = formatTotalParts(Math.abs(raw));
+  return { num: neg ? `-${parts.num}` : parts.num, unit: parts.unit };
+});
 const remainingStateClass = computed(() => {
   const bytes = props.connection.remainingBytes ?? 0;
   if (bytes <= 0) return 'is-danger';
@@ -113,7 +154,7 @@ function handleAction() {
 <template>
   <div class="sn-pane-body">
     <div class="sn-pane-header">
-      <h1 class="sn-pane-title">连接信息</h1>
+      <h1 class="sn-pane-title">{{ t('conn.title') }}</h1>
       <span class="sn-meta-pill" :class="pillClass">
         <span class="sn-dot" aria-hidden="true" />
         {{ pillText }}
@@ -124,7 +165,11 @@ function handleAction() {
       <div class="conn-hero-left">
         <div
           class="hero-indicator"
-          :class="{ 'is-online': online, 'is-connecting': connecting, 'is-disconnecting': disconnecting }"
+          :class="{
+            'is-online': (stagedConnecting && stageConnected) || (!stagedConnecting && online),
+            'is-connecting': (stagedConnecting && !stageConnected) || (!stagedConnecting && connecting),
+            'is-disconnecting': !stagedConnecting && disconnecting,
+          }"
           aria-hidden="true"
         >
           <span class="hero-indicator-dot" />
@@ -132,31 +177,44 @@ function handleAction() {
         <div>
           <div class="conn-hero-title">{{ heroTitle }}</div>
           <div class="conn-hero-sub">
-            <template v-if="online">
-              <span>已连接</span>
+            <template v-if="stagedConnecting">
+              <span>{{ t('conn.stageStep', { step: stageStepNumber, total: 5 }) }}</span>
+            </template>
+            <template v-else-if="online">
+              <span>{{ t('conn.subOnline') }}</span>
               <span class="sn-mono">{{ formattedDuration }}</span>
             </template>
             <template v-else-if="connecting">
-              <span>正在自动恢复加密隧道...</span>
+              <span>{{ t('conn.subConnecting') }}</span>
             </template>
             <template v-else-if="disconnecting">
-              <span>正在安全关闭加密隧道...</span>
+              <span>{{ t('conn.subDisconnecting') }}</span>
             </template>
             <template v-else>
-              <span>点击右侧按钮建立加密隧道</span>
+              <span>{{ t('conn.subOffline') }}</span>
             </template>
           </div>
         </div>
       </div>
 
       <button
-        v-if="online || connecting || disconnecting"
+        v-if="stagedConnecting"
+        type="button"
+        class="sn-btn-primary-hero"
+        style="display: inline-flex; align-items: center; gap: 6px;"
+        disabled
+      >
+        <NSpin v-if="!stageConnected" :size="13" stroke="#ffffff" />
+        <span>{{ stageConnected ? t('conn.stageConnected') : t('conn.btnConnecting') }}</span>
+      </button>
+      <button
+        v-else-if="online || connecting || disconnecting"
         type="button"
         class="sn-btn-danger-soft"
         :disabled="busy || disconnecting"
         @click="handleAction"
       >
-        {{ disconnecting ? '断开中...' : connecting ? '取消重连' : '断开连接' }}
+        {{ disconnecting ? t('conn.btnDisconnecting') : connecting ? t('conn.btnCancelReconnect') : t('conn.btnDisconnect') }}
       </button>
       <button
         v-else
@@ -165,22 +223,22 @@ function handleAction() {
         :disabled="busy"
         @click="handleAction"
       >
-        {{ busy ? '连接中...' : '立即连接' }}
+        {{ busy ? t('conn.btnConnecting') : t('conn.btnConnect') }}
       </button>
     </div>
 
     <div class="sn-card conn-info-card">
       <div class="sn-list-row conn-info-row">
-        <span class="kv-label">服务地址</span>
+        <span class="kv-label">{{ t('conn.labelServer') }}</span>
         <div class="kv-right">
           <span class="kv-val sn-mono sn-selectable">{{ serverDisplay }}</span>
           <button
             v-if="connection.serverAddress"
             type="button"
             class="sn-icon-btn"
-            aria-label="复制服务地址"
-            title="复制服务地址"
-            @click="emit('copy', connection.serverAddress, '服务地址')"
+            :aria-label="t('conn.copyServerAria')"
+            :title="t('conn.copyServerAria')"
+            @click="emit('copy', connection.serverAddress, t('conn.labelServer'))"
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.6" />
@@ -191,21 +249,21 @@ function handleAction() {
       </div>
 
       <div class="sn-list-row conn-info-row">
-        <span class="kv-label">虚拟地址</span>
+        <span class="kv-label">{{ t('conn.labelVirtualIp') }}</span>
         <div class="kv-right">
           <span
             class="kv-val sn-mono"
             :class="online && connection.virtualIp ? 'sn-selectable' : 'is-muted'"
           >
-            {{ online && connection.virtualIp ? connection.virtualIp : '未分配' }}
+            {{ online && connection.virtualIp ? connection.virtualIp : t('common.unassigned') }}
           </span>
           <button
             v-if="online && connection.virtualIp"
             type="button"
             class="sn-icon-btn"
-            aria-label="复制虚拟地址"
-            title="复制虚拟地址"
-            @click="emit('copy', connection.virtualIp, '虚拟地址')"
+            :aria-label="t('conn.copyVirtualIpAria')"
+            :title="t('conn.copyVirtualIpAria')"
+            @click="emit('copy', connection.virtualIp, t('conn.labelVirtualIp'))"
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.6" />
@@ -216,21 +274,21 @@ function handleAction() {
       </div>
 
       <div class="sn-list-row conn-info-row">
-        <span class="kv-label">DNS</span>
+        <span class="kv-label">{{ t('conn.labelDns') }}</span>
         <div class="kv-right">
           <span
             class="kv-val sn-mono"
             :class="online && connection.dnsServer ? 'sn-selectable' : 'is-muted'"
           >
-            {{ online && connection.dnsServer ? connection.dnsServer : '未分配' }}
+            {{ online && connection.dnsServer ? connection.dnsServer : t('common.unassigned') }}
           </span>
           <button
             v-if="online && connection.dnsServer"
             type="button"
             class="sn-icon-btn"
-            aria-label="复制 DNS 地址"
-            title="复制 DNS 地址"
-            @click="emit('copy', connection.dnsServer, 'DNS 地址')"
+            :aria-label="t('conn.copyDnsAria')"
+            :title="t('conn.copyDnsAria')"
+            @click="emit('copy', connection.dnsServer, t('conn.labelDns'))"
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.6" />
@@ -241,31 +299,36 @@ function handleAction() {
       </div>
 
       <div class="sn-list-row conn-info-row">
-        <span class="kv-label">路由模式</span>
+        <span class="kv-label">{{ t('conn.labelEngine') }}</span>
+        <span class="kv-val sn-mono">{{ engineDisplay }}</span>
+      </div>
+
+      <div class="sn-list-row conn-info-row">
+        <span class="kv-label">{{ t('conn.labelRouteMode') }}</span>
         <div class="kv-right">
           <button
             v-if="tunnelMode === 'rule'"
             type="button"
             class="sn-route-trigger"
-            title="点击配置程序分流规则（Direct / Proxy）"
+            :title="t('conn.routeTriggerTitle')"
             @click="emit('openSplitRules')"
           >
-            <span class="kv-val">规则代理</span>
+            <span class="kv-val">{{ t('conn.routeRule') }}</span>
             <span class="sn-tag-muted sn-mono">
-              {{ splitRulesCount }} 条规则 · 默认 {{ defaultActionLabel }}
+              {{ t('conn.routeSummary', { count: splitRulesCount, action: defaultActionLabel }) }}
             </span>
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M6 3.5l4.5 4.5L6 12.5" />
             </svg>
           </button>
-          <span v-else class="kv-val">全局代理</span>
+          <span v-else class="kv-val">{{ t('conn.routeGlobal') }}</span>
         </div>
       </div>
     </div>
 
     <div class="sn-card conn-telemetry">
       <div class="telemetry-col">
-        <div class="telemetry-head">实时速率</div>
+        <div class="telemetry-head">{{ t('conn.telemetryRate') }}</div>
         <div class="telemetry-metrics">
           <div class="metric-row">
             <span class="metric-dir">
@@ -274,7 +337,7 @@ function handleAction() {
                   <path d="M6 9.5V2.5M3 5.5l3-3 3 3" />
                 </svg>
               </span>
-              上行
+              {{ t('common.up') }}
             </span>
             <span class="metric-num">{{ upRate.num }}<span class="metric-unit">{{ upRate.unit }}</span></span>
           </div>
@@ -285,7 +348,7 @@ function handleAction() {
                   <path d="M6 2.5v7M3 6.5l3 3 3-3" />
                 </svg>
               </span>
-              下行
+              {{ t('common.down') }}
             </span>
             <span class="metric-num">{{ downRate.num }}<span class="metric-unit">{{ downRate.unit }}</span></span>
           </div>
@@ -295,7 +358,7 @@ function handleAction() {
       <div class="telemetry-divider" aria-hidden="true" />
 
       <div class="telemetry-col">
-        <div class="telemetry-head">累计流量</div>
+        <div class="telemetry-head">{{ t('conn.telemetryTotal') }}</div>
         <div class="telemetry-metrics">
           <div class="metric-row">
             <span class="metric-dir">
@@ -304,7 +367,7 @@ function handleAction() {
                   <path d="M6 9.5V2.5M3 5.5l3-3 3 3" />
                 </svg>
               </span>
-              上行
+              {{ t('common.up') }}
             </span>
             <span class="metric-num">{{ upTotal.num }}<span class="metric-unit">{{ upTotal.unit }}</span></span>
           </div>
@@ -315,7 +378,7 @@ function handleAction() {
                   <path d="M6 2.5v7M3 6.5l3 3 3-3" />
                 </svg>
               </span>
-              下行
+              {{ t('common.down') }}
             </span>
             <span class="metric-num">{{ downTotal.num }}<span class="metric-unit">{{ downTotal.unit }}</span></span>
           </div>
@@ -325,12 +388,12 @@ function handleAction() {
       <div class="telemetry-divider" aria-hidden="true" />
 
       <div class="telemetry-col is-remaining">
-        <div class="telemetry-head">剩余流量</div>
+        <div class="telemetry-head">{{ t('conn.telemetryRemaining') }}</div>
         <div class="telemetry-remaining-wrap">
           <div
-            v-if="connection.unlimitedTraffic"
+            v-if="isInfiniteTrafficBytes(connection.remainingBytes ?? 0)"
             class="telemetry-remaining-num is-infinite"
-            aria-label="无限流量"
+            :aria-label="t('common.unlimitedTraffic')"
           >
             <NIcon :size="26"><InfiniteOutline /></NIcon>
           </div>
@@ -343,10 +406,6 @@ function handleAction() {
           </div>
         </div>
       </div>
-    </div>
-
-    <div class="sn-footnote sn-mono">
-      <span>MTU {{ connection.mtu }}</span>
     </div>
   </div>
 </template>

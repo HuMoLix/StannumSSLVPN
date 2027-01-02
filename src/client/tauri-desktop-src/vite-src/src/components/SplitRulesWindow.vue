@@ -2,18 +2,19 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { NButton, NCheckbox, useMessage } from 'naive-ui';
 import {
-  DEFAULT_SPLIT_RULES,
   getSnapshot,
   isTauri,
   pickExecutable,
   subscribeState,
   updateSettings,
 } from '../api';
+import { useI18n } from '../i18n';
 import type { AppSettings, AppSplitRule, ProxyMode } from '../types';
 import SegmentedControl, { type SegmentedOption } from './SegmentedControl.vue';
 import WindowControls from './WindowControls.vue';
 
 const message = useMessage();
+const { t } = useI18n();
 const settings = ref<AppSettings | null>(null);
 const newAppText = ref('');
 const newAppAction = ref<ProxyMode>('proxy');
@@ -57,7 +58,7 @@ async function commitSettings(next: AppSettings) {
     const snap = await updateSettings(next);
     settings.value = snap.settings;
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '保存规则失败');
+    message.error(typeof err === 'string' ? err : t('split.saveFailed'));
   } finally {
     saving.value = false;
   }
@@ -82,14 +83,14 @@ async function addRuleFromInput(rawOverride?: string) {
   if (!settings.value) return;
   const apps = normalizeApps(rawOverride ?? newAppText.value);
   if (!apps) {
-    message.warning('请输入程序名称（如 chrome.exe）');
+    message.warning(t('split.warnInput'));
     return;
   }
   const exists = settings.value.splitRules.some(
     (r) => r.applications.trim().toLowerCase() === apps.toLowerCase(),
   );
   if (exists) {
-    message.info('该程序规则已存在');
+    message.info(t('split.infoExists'));
     return;
   }
   const firstBase = apps.split(';')[0]?.trim().replace(/\.exe$/i, '') || apps;
@@ -115,7 +116,7 @@ async function handleBrowseExe() {
         await addRuleFromInput(name);
       }
     } catch (err) {
-      message.error(typeof err === 'string' ? err : '选择程序失败');
+      message.error(typeof err === 'string' ? err : t('split.pickFailed'));
     }
   } else {
     exeInputRef.value?.click();
@@ -173,17 +174,17 @@ async function restoreDefaults() {
   if (!settings.value) return;
   await commitSettings({
     ...settings.value,
-    splitRules: DEFAULT_SPLIT_RULES.map((r) => ({ ...r })),
+    splitRules: [],
     splitDefaultAction: 'direct',
   });
-  message.success('已恢复默认规则');
+  message.success(t('split.restored'));
 }
 </script>
 
 <template>
   <div class="rules-win">
     <header class="rules-win-topbar" data-tauri-drag-region>
-      <span class="rules-win-title" data-tauri-drag-region>规则代理</span>
+      <span class="rules-win-title" data-tauri-drag-region>{{ t('split.title') }}</span>
       <WindowControls />
     </header>
 
@@ -196,7 +197,7 @@ async function restoreDefaults() {
           type="text"
           autocomplete="off"
           spellcheck="false"
-          placeholder="输入程序名，如 chrome.exe"
+          :placeholder="t('split.inputPlaceholder')"
         />
         <input
           ref="exeInputRef"
@@ -208,8 +209,8 @@ async function restoreDefaults() {
         <button
           type="button"
           class="sn-icon-btn"
-          title="浏览选择程序 (.exe)"
-          aria-label="浏览选择程序"
+          :title="t('split.browseTitle')"
+          :aria-label="t('split.browseAria')"
           @click="handleBrowseExe"
         >
           <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -220,7 +221,7 @@ async function restoreDefaults() {
           :model-value="newAppAction"
           :options="actionOptions"
           size="compact"
-          aria-label="新规则分流动作"
+          :aria-label="t('split.newActionAria')"
           @update:model-value="(val) => { newAppAction = parseProxyMode(val); }"
         />
         <NButton
@@ -229,7 +230,7 @@ async function restoreDefaults() {
           attr-type="submit"
           style="height: 26px; padding: 0 12px;"
         >
-          添加
+          {{ t('common.add') }}
         </NButton>
       </form>
 
@@ -246,7 +247,7 @@ async function restoreDefaults() {
               <NCheckbox
                 size="small"
                 :checked="rule.enabled"
-                :aria-label="`启用 ${rule.applications}`"
+                :aria-label="t('split.enableAria', { apps: rule.applications })"
                 @update:checked="(val) => toggleRuleEnabled(rule.id, val)"
               />
               <div class="rules-item-text">
@@ -264,14 +265,14 @@ async function restoreDefaults() {
                 :model-value="rule.action"
                 :options="actionOptions"
                 size="compact"
-                :aria-label="`${rule.applications} 分流动作`"
+                :aria-label="t('split.actionAria', { apps: rule.applications })"
                 @update:model-value="(val) => changeRuleAction(rule.id, val)"
               />
               <button
                 type="button"
                 class="sn-icon-btn rules-del-btn"
-                title="删除规则"
-                aria-label="删除规则"
+                :title="t('split.deleteTitle')"
+                :aria-label="t('split.deleteAria')"
                 @click="removeRule(rule.id)"
               >
                 <svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
@@ -283,29 +284,29 @@ async function restoreDefaults() {
           </div>
         </template>
         <div v-else class="rules-empty">
-          暂无自定义规则，在上方输入或浏览程序即可添加
+          {{ t('split.empty') }}
         </div>
       </div>
 
       <!-- Pinned Default Policy -->
       <div class="sn-card rules-default-card">
         <div class="rules-default-text">
-          <span class="setting-title">其他程序</span>
-          <span class="setting-desc">未命中以上规则时的默认转发方式</span>
+          <span class="setting-title">{{ t('split.otherApps') }}</span>
+          <span class="setting-desc">{{ t('split.otherAppsDesc') }}</span>
         </div>
         <SegmentedControl
           :model-value="defaultAction"
           :options="actionOptions"
           size="compact"
-          aria-label="默认转发方式"
+          :aria-label="t('split.defaultActionAria')"
           @update:model-value="changeDefaultAction"
         />
       </div>
 
       <footer class="rules-win-footer">
-        <span class="sn-mono">已启用 {{ enabledCount }} 条规则 · 自动保存</span>
+        <span class="sn-mono">{{ t('split.footer', { count: enabledCount }) }}</span>
         <button type="button" class="sn-link-btn" style="font-size: 12px;" @click="restoreDefaults">
-          恢复默认
+          {{ t('split.restoreDefault') }}
         </button>
       </footer>
     </div>

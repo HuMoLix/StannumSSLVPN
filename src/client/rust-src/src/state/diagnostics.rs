@@ -1,10 +1,9 @@
 use crate::build_info::{APP_VERSION_TAG, BUILD_HASH};
-use crate::models::{ExportLogResult, UpdateCheckResult};
+use crate::models::ExportLogResult;
 use crate::storage;
 use crate::utils::now_unix_secs;
 
-use super::seed::MAX_LOGS;
-use super::CoreState;
+use super::{CoreState, MAX_LOGS};
 
 impl CoreState {
     pub fn push_log(&mut self, level: &str, message: &str) {
@@ -12,7 +11,10 @@ impl CoreState {
         if self.logs.len() >= MAX_LOGS {
             self.logs.pop_front();
         }
-        self.logs.push_back(entry);
+        self.logs.push_back(entry.clone());
+        if let Some(dir) = self.log_dir.as_deref() {
+            storage::append_runtime_log(dir, &entry);
+        }
     }
 
     pub fn export_logs(&mut self) -> Result<ExportLogResult, String> {
@@ -32,13 +34,5 @@ impl CoreState {
             &format!("diagnostic log exported lines={}", result.lines),
         );
         Ok(result)
-    }
-
-    pub fn check_update(&self) -> UpdateCheckResult {
-        UpdateCheckResult {
-            has_update: false,
-            latest_version: APP_VERSION_TAG.to_string(),
-            message: format!("当前已是最新版本 {APP_VERSION_TAG}"),
-        }
     }
 }

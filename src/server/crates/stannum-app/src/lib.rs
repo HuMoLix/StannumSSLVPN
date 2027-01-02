@@ -18,11 +18,12 @@ pub use gateway_service::GatewayService;
 pub use license_service::LicenseService;
 pub use ports::{
     AuditRepo, DeviceRepo, GatewayRepo, GatewayStateCache, LicenseRepo, NoopTunnelControlPort,
-    PasswordHasher, RateLimiter, ReleaseProvider, RoleRepo, SessionRepo, TokenCodec, TokenStore,
-    TotpVerifier, TunnelControlPort, UserRepo,
+    PasswordHasher, RateLimiter, ReleaseProvider, RoleRepo, RuntimeMetricsSnapshot,
+    ServerSettingsRepo, SessionRepo, TokenCodec, TokenStore, TotpVerifier, TunnelControlPort,
+    UserRepo,
 };
 pub use profile_service::{ProfileLicenseRecord, ProfileService, UserProfileView};
-pub use rbac_service::{EditUserCommand, RbacService};
+pub use rbac_service::{EditUserCommand, RbacService, UserDetailView};
 pub use release_service::ReleaseService;
 pub use session_service::SessionService;
 

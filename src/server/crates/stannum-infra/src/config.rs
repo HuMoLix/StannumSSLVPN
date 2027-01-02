@@ -3,7 +3,6 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use stannum_domain::GIB;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SeedUserConfig {
@@ -52,13 +51,17 @@ pub struct ServerConfig {
     pub enable_padding: bool,
     pub cert_pem_path: Option<PathBuf>,
     pub key_pem_path: Option<PathBuf>,
+    pub cert_storage_dir: Option<PathBuf>,
+    pub public_host: Option<String>,
     pub auto_generate_cert: bool,
     pub cert_sans: Vec<String>,
     pub tun_enabled: bool,
     pub tun_name: String,
     pub strict_init_check: bool,
     pub skip_init_check: bool,
-    pub data_file: Option<PathBuf>,
+    pub database_path: Option<PathBuf>,
+    pub init_admin_username: Option<String>,
+    pub init_admin_password: Option<String>,
     pub jwt_secret: String,
     pub access_token_ttl_secs: u64,
     pub refresh_token_ttl_secs: u64,
@@ -66,6 +69,11 @@ pub struct ServerConfig {
     pub server_version: String,
     pub min_client_version: String,
     pub latest_client_version: String,
+    pub required_client_version: String,
+    pub client_packages_dir: PathBuf,
+    pub force_update_below_latest: bool,
+    pub api_timestamp_tolerance_secs: i64,
+    pub api_enc_private_key_hex: Option<String>,
     pub worker_interval_secs: u64,
     pub users: Vec<SeedUserConfig>,
 }
@@ -86,6 +94,8 @@ impl Default for ServerConfig {
             enable_padding: true,
             cert_pem_path: None,
             key_pem_path: None,
+            cert_storage_dir: None,
+            public_host: None,
             auto_generate_cert: true,
             cert_sans: vec![
                 "localhost".to_string(),
@@ -96,88 +106,25 @@ impl Default for ServerConfig {
             tun_name: "stannum0".to_string(),
             strict_init_check: false,
             skip_init_check: false,
-            data_file: None,
+            database_path: None,
+            init_admin_username: None,
+            init_admin_password: None,
             jwt_secret: "stannum-dev-secret-change-in-production".to_string(),
             access_token_ttl_secs: 3600,
             refresh_token_ttl_secs: 7 * 86_400,
             rate_limit_rpm: 300,
-            server_version: "v202612300549a".to_string(),
-            min_client_version: "v202601010000a".to_string(),
-            latest_client_version: "v202612300549a".to_string(),
+            server_version: "v202701021952a".to_string(),
+            min_client_version: "v202701021952a".to_string(),
+            latest_client_version: "v202701021952a".to_string(),
+            required_client_version: "v202701021952a".to_string(),
+            client_packages_dir: PathBuf::from("data/client-packages"),
+            force_update_below_latest: false,
+            api_timestamp_tolerance_secs: stannum_protocol::DEFAULT_TIMESTAMP_TOLERANCE_SECS,
+            api_enc_private_key_hex: None,
             worker_interval_secs: 60,
-            users: default_seed_users(),
+            users: Vec::new(),
         }
     }
-}
-
-pub fn default_seed_users() -> Vec<SeedUserConfig> {
-    vec![
-        SeedUserConfig {
-            username: "HuMoLix".to_string(),
-            password: "123456".to_string(),
-            role: "超级管理员".to_string(),
-            unlimited: true,
-            quota_bytes: 0,
-            days_remaining: 0,
-            expires_at: "永久有效".to_string(),
-            speed_limit_mbps: None,
-            banned: false,
-            max_device_count: 5,
-            unbind_quota: 10,
-        },
-        SeedUserConfig {
-            username: "admin".to_string(),
-            password: "123456".to_string(),
-            role: "管理员".to_string(),
-            unlimited: true,
-            quota_bytes: 0,
-            days_remaining: 0,
-            expires_at: "永久有效".to_string(),
-            speed_limit_mbps: None,
-            banned: false,
-            max_device_count: 3,
-            unbind_quota: 10,
-        },
-        SeedUserConfig {
-            username: "vip".to_string(),
-            password: "123456".to_string(),
-            role: "VIP".to_string(),
-            unlimited: false,
-            quota_bytes: 200 * GIB,
-            days_remaining: 120,
-            expires_at: "2027-04-28 23:59".to_string(),
-            speed_limit_mbps: None,
-            banned: false,
-            max_device_count: 2,
-            unbind_quota: 10,
-        },
-        SeedUserConfig {
-            username: "demo".to_string(),
-            password: "123456".to_string(),
-            role: "普通用户".to_string(),
-            unlimited: false,
-            quota_bytes: 14 * GIB,
-            days_remaining: 5,
-            expires_at: "2027-01-03 18:00".to_string(),
-            speed_limit_mbps: Some(50),
-            banned: false,
-            max_device_count: 1,
-            unbind_quota: 1,
-        },
-        SeedUserConfig {
-            username: "zhangsan".to_string(),
-            password: "123456".to_string(),
-            role: "封禁".to_string(),
-            unlimited: false,
-            quota_bytes: 0,
-            days_remaining: 0,
-            expires_at: "2026-12-20 12:00".to_string(),
-            speed_limit_mbps: None,
-            banned: true,
-            max_device_count: 1,
-            unbind_quota: 1,
-        },
-    ]
 }
 
 impl ServerConfig {
@@ -237,6 +184,32 @@ impl ServerConfig {
                 self.latest_client_version = v;
             }
         }
+        if let Ok(v) = std::env::var("STANNUM_REQUIRED_CLIENT_VERSION") {
+            if !v.trim().is_empty() {
+                self.required_client_version = v;
+            }
+        }
+        if let Ok(v) = std::env::var("STANNUM_CLIENT_PACKAGES_DIR") {
+            if !v.trim().is_empty() {
+                self.client_packages_dir = PathBuf::from(v.trim());
+            }
+        }
+        if let Ok(v) = std::env::var("STANNUM_FORCE_UPDATE_BELOW_LATEST") {
+            self.force_update_below_latest =
+                matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes");
+        }
+        if let Ok(v) = std::env::var("STANNUM_API_TIMESTAMP_TOLERANCE_SECS") {
+            if let Ok(secs) = v.parse::<i64>() {
+                if secs > 0 {
+                    self.api_timestamp_tolerance_secs = secs;
+                }
+            }
+        }
+        if let Ok(v) = std::env::var("STANNUM_API_ENC_PRIVATE_KEY_HEX") {
+            if !v.trim().is_empty() {
+                self.api_enc_private_key_hex = Some(v.trim().to_string());
+            }
+        }
         if let Ok(v) = std::env::var("STANNUM_TUN_ENABLED") {
             self.tun_enabled = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes");
         }
@@ -244,8 +217,33 @@ impl ServerConfig {
             self.strict_init_check =
                 matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes");
         }
+        if let Ok(v) = std::env::var("STANNUM_DATABASE_PATH") {
+            if !v.trim().is_empty() {
+                self.database_path = Some(PathBuf::from(v.trim()));
+            }
+        }
+        if let Ok(v) = std::env::var("STANNUM_INIT_ADMIN_USER") {
+            if !v.trim().is_empty() {
+                self.init_admin_username = Some(v.trim().to_string());
+            }
+        }
+        if let Ok(v) = std::env::var("STANNUM_INIT_ADMIN_PASS") {
+            if !v.trim().is_empty() {
+                self.init_admin_password = Some(v.to_string());
+            }
+        }
         if let Ok(v) = std::env::var("STANNUM_SKIP_INIT_CHECK") {
             self.skip_init_check = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes");
+        }
+        if let Ok(v) = std::env::var("STANNUM_CERT_STORAGE_DIR") {
+            if !v.trim().is_empty() {
+                self.cert_storage_dir = Some(PathBuf::from(v.trim()));
+            }
+        }
+        if let Ok(v) = std::env::var("STANNUM_PUBLIC_HOST") {
+            if !v.trim().is_empty() {
+                self.public_host = Some(v.trim().to_string());
+            }
         }
     }
 }

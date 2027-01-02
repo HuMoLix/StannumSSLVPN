@@ -2,13 +2,14 @@
 name = "stannum-infra"
 version.workspace = true
 edition.workspace = true
-description = "Infrastructure adapters (JSON/in-memory DB, HMAC tokens, rate limiter, config, release provider) for Stannum SSLVPN"
+description = "Infrastructure adapters (SQLite DB, HMAC tokens, rate limiter, config, release provider) for Stannum SSLVPN"
 
 [dependencies]
 async-trait = "0.1"
 base64 = "0.22"
 hmac = "0.12"
 rand = "0.8"
+rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

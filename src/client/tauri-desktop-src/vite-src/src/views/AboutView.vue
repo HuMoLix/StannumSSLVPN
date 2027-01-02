@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { NButton, NSwitch } from 'naive-ui';
+import { useI18n } from '../i18n';
 import type { AboutInfo, AppSettings, DeviceInfo } from '../types';
 
 defineProps<{
@@ -16,19 +17,21 @@ const emit = defineEmits<{
   checkUpdate: [];
   copy: [text: string, label: string];
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <div class="sn-pane-body">
     <div class="sn-pane-header">
-      <h1 class="sn-pane-title">关于</h1>
+      <h1 class="sn-pane-title">{{ t('about.title') }}</h1>
     </div>
 
     <div class="about-group">
-      <div class="sn-group-label">版本信息</div>
+      <div class="sn-group-label">{{ t('about.groupVersion') }}</div>
       <div class="sn-card">
         <div class="sn-list-row about-row">
-          <span class="kv-label">当前版本</span>
+          <span class="kv-label">{{ t('about.currentVersion') }}</span>
           <div class="kv-right">
             <span class="kv-val sn-mono sn-selectable">{{ about.version }}</span>
             <NButton
@@ -38,21 +41,21 @@ const emit = defineEmits<{
               :disabled="checkingUpdate"
               @click="emit('checkUpdate')"
             >
-              检查更新
+              {{ t('about.checkUpdate') }}
             </NButton>
           </div>
         </div>
 
         <div class="sn-list-row about-row">
-          <span class="kv-label">构建编号</span>
+          <span class="kv-label">{{ t('about.buildHash') }}</span>
           <div class="kv-right">
             <span class="kv-val sn-mono sn-selectable about-hash-full">{{ about.buildHash }}</span>
             <button
               type="button"
               class="sn-icon-btn"
-              aria-label="复制构建编号"
-              title="复制构建编号"
-              @click="emit('copy', about.buildHash, '构建编号')"
+              :aria-label="t('about.copyHashAria')"
+              :title="t('about.copyHashAria')"
+              @click="emit('copy', about.buildHash, t('about.buildHash'))"
             >
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.6" />
@@ -65,7 +68,7 @@ const emit = defineEmits<{
     </div>
 
     <div class="about-group">
-      <div class="sn-group-label">诊断与设备</div>
+      <div class="sn-group-label">{{ t('about.groupDiag') }}</div>
       <div class="sn-card">
         <div class="sn-list-row about-action-row has-icon-tile">
           <div class="setting-left">
@@ -76,14 +79,14 @@ const emit = defineEmits<{
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">调试模式</span>
-              <span class="setting-desc">收集详细运行日志，可能略微影响网络体验</span>
+              <span class="setting-title">{{ t('about.debugMode') }}</span>
+              <span class="setting-desc">{{ t('about.debugModeDesc') }}</span>
             </div>
           </div>
           <NSwitch
             size="small"
             :value="settings.debugMode"
-            aria-label="调试模式"
+            :aria-label="t('about.debugMode')"
             @update:value="emit('toggleDebug')"
           />
         </div>
@@ -97,12 +100,12 @@ const emit = defineEmits<{
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">诊断日志</span>
-              <span class="setting-desc">导出本地诊断日志用于排查连接问题</span>
+              <span class="setting-title">{{ t('about.diagLogs') }}</span>
+              <span class="setting-desc">{{ t('about.diagLogsDesc') }}</span>
             </div>
           </div>
           <NButton size="tiny" type="primary" @click="emit('exportLogs')">
-            立即导出
+            {{ t('about.exportLogs') }}
           </NButton>
         </div>
 
@@ -115,9 +118,9 @@ const emit = defineEmits<{
               </svg>
             </span>
             <div class="setting-text">
-              <span class="setting-title">机器绑定</span>
+              <span class="setting-title">{{ t('about.deviceBinding') }}</span>
               <span class="setting-desc">
-                每月限解除 {{ device.unbindQuota }} 次（剩余 {{ device.unbindRemaining }} 次），解除后需重启
+                {{ t('about.deviceBindingDesc', { quota: device.unbindQuota, remaining: device.unbindRemaining }) }}
               </span>
             </div>
           </div>
@@ -127,7 +130,7 @@ const emit = defineEmits<{
             :disabled="!device.bound || device.unbindRemaining === 0"
             @click="emit('unbindDevice')"
           >
-            解除绑定
+            {{ t('about.unbind') }}
           </button>
         </div>
       </div>

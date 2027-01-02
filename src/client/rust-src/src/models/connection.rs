@@ -36,7 +36,7 @@ pub struct AppSplitRule {
 }
 
 pub fn default_tunnel_mode() -> TunnelMode {
-    TunnelMode::Rule
+    TunnelMode::Global
 }
 
 pub fn default_split_default_action() -> ProxyMode {
@@ -44,22 +44,7 @@ pub fn default_split_default_action() -> ProxyMode {
 }
 
 pub fn default_split_rules() -> Vec<AppSplitRule> {
-    vec![
-        AppSplitRule {
-            id: "rule-ssh-rdp".to_string(),
-            name: "远程运维终端".to_string(),
-            applications: "ssh.exe; mstsc.exe".to_string(),
-            action: ProxyMode::Proxy,
-            enabled: true,
-        },
-        AppSplitRule {
-            id: "rule-im-direct".to_string(),
-            name: "本地通讯软件".to_string(),
-            applications: "WeChat.exe; QQ.exe".to_string(),
-            action: ProxyMode::Direct,
-            enabled: true,
-        },
-    ]
+    Vec::new()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -94,7 +79,7 @@ pub struct ConnectionInfo {
     pub up_bytes: u64,
     pub down_bytes: u64,
     #[serde(default)]
-    pub remaining_bytes: u64,
+    pub remaining_bytes: i128,
     #[serde(default)]
     pub unlimited_traffic: bool,
     pub up_kbps: f64,

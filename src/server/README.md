@@ -1,6 +1,6 @@
 # Stannum SSLVPN Server
 
-采用六角架构分层的 Rust 服务端工作区，**所有对外 HTTP/HTTPS API 统一收敛在 `crates/stannum-api`**，并与 `crates/stannum-tunnel` 的 STP-1 隧道数据面通过 **TLS 1.3 ALPN** 复用同一端口（`http/1.1` ↔ `stannum-stp1`）。
+采用六角架构分层的 Rust 服务端工作区，**所有对外 HTTP/HTTPS API 统一收敛在 `crates/stannum-api`**，并与 `crates/stannum-tunnel` 的 STP-1 隧道数据面通过 **TLS 1.3 ALPN** 复用同一端口（`h2` / `http/1.1` ↔ `h3` QUIC，已移除旧 `stannum-stp1` 兼容分支）。所有 `/api/v1/*` 请求均强制校验 `x-stannum-timestamp` 时间戳新鲜度，`/api/hi` 要求携带 `x-stannum-fp`、`x-stannum-client-version`、`x-stannum-protocol-version`、`x-stannum-timestamp` 并统一裁决 `forceUpdate` 与 `clockSkewSecs`。
 
 ## 目录结构
 

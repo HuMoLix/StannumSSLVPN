@@ -8,7 +8,8 @@ struct BucketState {
     last_refill: Instant,
 }
 
-/// Async token-bucket rate limiter (Mbps -> bytes/sec). `None` disables limiting.
+/// Async token-bucket rate limiter (MB/s -> bytes/sec, 1 MB = 1,048,576 bytes).
+/// `None` (or `Some(0)`) disables limiting (Unlimited).
 pub struct TokenBucket {
     bytes_per_sec: Option<f64>,
     burst: f64,
@@ -16,9 +17,11 @@ pub struct TokenBucket {
 }
 
 impl TokenBucket {
-    pub fn new(mbps: Option<u32>) -> Self {
-        let bytes_per_sec = mbps.filter(|&m| m > 0).map(|m| (m as f64) * 125_000.0);
-        let burst = bytes_per_sec.map(|bps| (bps * 0.25).max(16_384.0)).unwrap_or(0.0);
+    pub fn from_mbytes_per_sec(mbs: Option<u32>) -> Self {
+        let bytes_per_sec = mbs.filter(|&m| m > 0).map(|m| (m as f64) * 1_048_576.0);
+        let burst = bytes_per_sec
+            .map(|bps| (bps * 0.25).max(16_384.0))
+            .unwrap_or(0.0);
         Self {
             bytes_per_sec,
             burst,

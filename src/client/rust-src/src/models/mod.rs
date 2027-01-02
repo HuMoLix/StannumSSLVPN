@@ -11,3 +11,4 @@ pub use auth::*;
 pub use connection::*;
 pub use rbac::*;
 pub use settings::*;
+pub use stannum_protocol::TunnelEngine;

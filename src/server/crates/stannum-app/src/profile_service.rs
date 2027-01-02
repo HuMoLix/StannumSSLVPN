@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use stannum_domain::{mask_license_key, DomainError, DomainResult};
+use stannum_domain::{
+    is_infinite_duration, is_infinite_traffic, mask_license_key, DomainError, DomainResult,
+    ROLE_SUPER_ADMIN,
+};
 
 use crate::ports::{LicenseRepo, UserRepo};
 
@@ -20,7 +23,8 @@ pub struct UserProfileView {
     pub username: String,
     pub role: String,
     pub unlimited_access: bool,
-    pub remaining_bytes: u64,
+    pub remaining_bytes: i128,
+    pub speed_limit_mbs: Option<u32>,
     pub activated_at: String,
     pub license_key_masked: String,
     pub expires_at: String,
@@ -49,36 +53,41 @@ impl ProfileService {
             .await?
             .ok_or_else(|| DomainError::NotFound("未找到该用户".to_string()))?;
 
-        let (activated_at, license_key_masked, license_history) = if user.unlimited {
-            ("免激活".to_string(), String::new(), Vec::new())
+        let lics = self.licenses.list_by_user(username).await?;
+        let history: Vec<ProfileLicenseRecord> = lics
+            .into_iter()
+            .enumerate()
+            .map(|(i, l)| ProfileLicenseRecord {
+                index: (i + 1) as u32,
+                license_key: l.code,
+                activated_at: l.used_at.unwrap_or(l.created_at),
+                duration: if l.unlimited_duration || is_infinite_duration(l.duration_days as i32) {
+                    "9999 年".to_string()
+                } else {
+                    format!("{} 天", l.duration_days)
+                },
+            })
+            .collect();
+        let (activated_at, license_key_masked) = if user.role == ROLE_SUPER_ADMIN {
+            (user.created_at.clone(), String::new())
+        } else if let Some(first) = history.first() {
+            (
+                first.activated_at.clone(),
+                mask_license_key(&first.license_key),
+            )
         } else {
-            let lics = self.licenses.list_by_user(username).await?;
-            let history: Vec<ProfileLicenseRecord> = lics
-                .into_iter()
-                .enumerate()
-                .map(|(i, l)| ProfileLicenseRecord {
-                    index: (i + 1) as u32,
-                    license_key: l.code,
-                    activated_at: l.created_at,
-                    duration: format!("{} 天", l.duration_days),
-                })
-                .collect();
-            if let Some(first) = history.first() {
-                (
-                    first.activated_at.clone(),
-                    mask_license_key(&first.license_key),
-                    history,
-                )
-            } else {
-                ("—".to_string(), String::new(), Vec::new())
-            }
+            ("-".to_string(), String::new())
         };
+
+        let speed_limit_mbs = user.effective_speed_mbs();
+        let unlimited_access = is_infinite_traffic(user.remaining_bytes);
 
         Ok(UserProfileView {
             username: user.username,
             role: user.role,
-            unlimited_access: user.unlimited,
+            unlimited_access,
             remaining_bytes: user.remaining_bytes,
+            speed_limit_mbs,
             activated_at,
             license_key_masked,
             expires_at: user.expires_at,
@@ -87,7 +96,7 @@ impl ProfileService {
             max_device_count: user.max_device_count,
             unbind_quota: user.unbind_quota,
             unbind_remaining: user.unbind_remaining,
-            license_history,
+            license_history: history,
         })
     }
 }

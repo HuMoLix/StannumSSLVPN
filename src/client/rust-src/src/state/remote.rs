@@ -1,11 +1,9 @@
 use stannum_protocol::{AuthResponse, QuotaSyncPayload, TunnelAssignConfig};
 
-use crate::models::{AppSnapshot, ConnectionStatus, LoginRequest};
+use crate::models::{AppSnapshot, ConnectionStatus, LicenseKeyRecord, LoginRequest};
 use crate::tunnel::TunnelTelemetrySnapshot;
 
-use super::seed::MAX_HISTORY_POINTS;
-use super::seed::MAX_SERVER_HISTORY;
-use super::CoreState;
+use super::{CoreState, MAX_HISTORY_POINTS, MAX_SERVER_HISTORY};
 
 impl CoreState {
     pub fn apply_remote_login(
@@ -39,10 +37,10 @@ impl CoreState {
         self.persist_server_history();
 
         self.authenticated = true;
-        self.is_remote_session = true;
         self.profile.username = account.to_string();
         self.profile.role = auth.role.clone();
         self.profile.unlimited_access = auth.unlimited_traffic;
+        self.profile.speed_limit_mbs = auth.speed_limit_mbs;
         self.profile.expires_at = auth.expires_at.clone();
         self.profile.days_remaining = auth.days_remaining;
         self.profile.bound_device_count = auth.bound_device_count;
@@ -66,8 +64,30 @@ impl CoreState {
         self.snapshot()
     }
 
+    pub fn apply_remote_profile(
+        &mut self,
+        activated_at: String,
+        license_key_masked: String,
+        license_history: Vec<LicenseKeyRecord>,
+        bound_device_count: u32,
+        max_device_count: u32,
+        unbind_quota: u32,
+        unbind_remaining: u32,
+    ) {
+        self.profile.activated_at = activated_at;
+        self.profile.license_key_full = license_history
+            .first()
+            .map(|h| h.license_key.clone())
+            .unwrap_or_default();
+        self.profile.license_key_masked = license_key_masked;
+        self.profile.license_history = license_history;
+        self.profile.bound_device_count = bound_device_count;
+        self.profile.max_device_count = max_device_count;
+        self.device.unbind_quota = unbind_quota;
+        self.device.unbind_remaining = unbind_remaining;
+    }
+
     pub fn apply_remote_connecting(&mut self) -> AppSnapshot {
-        self.is_remote_session = true;
         self.connection.status = ConnectionStatus::Connecting;
         self.snapshot()
     }
@@ -78,7 +98,6 @@ impl CoreState {
         auth: &AuthResponse,
         assigned: &TunnelAssignConfig,
     ) -> AppSnapshot {
-        self.is_remote_session = true;
         self.reset_reconnect_state(false);
         self.connection.status = ConnectionStatus::Online;
         self.connection.protocol = protocol_label.to_string();

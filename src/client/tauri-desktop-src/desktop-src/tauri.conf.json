@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Stannum SSLVPN",
-  "version": "2026.1231.5798",
+  "version": "2027.102.50752",
   "identifier": "com.stannum.sslvpn",
   "build": {
     "beforeDevCommand": "npm --prefix vite-src run dev",
@@ -31,6 +31,9 @@
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
+    "resources": {
+      "../vite-src/src/i18n/locales/*.json": "langs/"
+    },
     "publisher": "Stannum",
     "copyright": "Copyright © 2026 Stannum",
     "shortDescription": "Stannum SSLVPN desktop client (Rust + Tauri 2 + Vite)",
@@ -55,7 +58,8 @@
         ],
         "displayLanguageSelector": false,
         "startMenuFolder": "Stannum SSLVPN",
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "./nsis/hooks.nsh"
       }
     }
   },

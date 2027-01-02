@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { NButton, NModal, NProgress } from 'naive-ui';
+import { CloseOutline } from '@vicons/ionicons5';
+import { NButton, NIcon, NModal, NProgress, NSpin } from 'naive-ui';
+import { useI18n } from '../i18n';
 import type { UpdateCheckResult, UpdateProgressEvent } from '../types';
 
 const props = defineProps<{
   show: boolean;
+  checking: boolean;
   updateInfo: UpdateCheckResult | null;
   installing: boolean;
   progress: UpdateProgressEvent | null;
@@ -15,6 +18,8 @@ const emit = defineEmits<{
   'update:show': [value: boolean];
   confirm: [];
 }>();
+
+const { t } = useI18n();
 
 const formattedDate = computed(() => {
   const raw = props.updateInfo?.pubDate;
@@ -29,30 +34,58 @@ const formattedDate = computed(() => {
   return `${y}-${m}-${d}`;
 });
 
+const isDowngrade = computed(() => props.updateInfo?.action === 'downgrade');
+const isForced = computed(() => Boolean(props.updateInfo?.forceUpdate));
+const isDownloadingInDock = computed(
+  () =>
+    props.installing &&
+    (props.progress?.stage === 'downloading' || props.progress?.stage === 'fallback'),
+);
+const canDismiss = computed(
+  () => !props.checking && (isDownloadingInDock.value || (!props.installing && !isForced.value)),
+);
+
+const headerTitle = computed(() => {
+  if (props.checking) return t('update.titleChecking');
+  if (isDowngrade.value) return t('update.titleDowngrade');
+  return isForced.value ? t('update.titleForced') : t('update.titleNew');
+});
+
 const isIndeterminate = computed(
-  () => props.installing && props.progress?.stage === 'downloading' && props.progress.percent === null,
+  () =>
+    props.installing &&
+    (props.progress?.stage === 'connecting' ||
+      props.progress?.stage === 'fallback' ||
+      (props.progress?.stage === 'downloading' && props.progress.percent === null)),
 );
 
 const stageText = computed(() => {
   const p = props.progress;
-  if (!p) return '准备下载更新包...';
-  if (p.stage === 'installing') return '正在校验签名并安装更新...';
-  if (p.stage === 'restarting') return '更新完成，正在重启应用...';
-  if (p.percent !== null) return `正在下载更新包... ${p.percent}%`;
+  if (!p) return t('update.stagePreparing');
+  if (p.stage === 'installing') return t('update.stageInstalling');
+  if (p.stage === 'restarting') return t('update.stageRestarting');
+  if (p.stage === 'fallback') return p.message || t('update.stageFallback');
+  if (p.stage === 'connecting') return p.message || t('update.stageConnecting');
+  if (p.stage === 'error') return p.message;
+  const source = p.source === 'server' ? t('update.sourceServer') : t('update.sourceGithub');
+  if (p.percent !== null) {
+    return t('update.stageDownloadingPct', { source, percent: p.percent });
+  }
   const mb = (p.downloaded / (1024 * 1024)).toFixed(2);
-  return `正在下载更新包... ${mb} MB`;
+  return t('update.stageDownloadingMb', { source, mb });
 });
 
 const percentValue = computed(() => (isIndeterminate.value ? 100 : (props.progress?.percent ?? 0)));
 
 const primaryLabel = computed(() => {
-  if (props.installing) return '更新中';
-  if (props.errorMsg) return '重试更新';
-  return '立即更新';
+  if (props.checking) return t('update.btnChecking');
+  if (props.installing) return isDowngrade.value ? t('update.btnDowngrading') : t('update.btnUpdating');
+  if (props.errorMsg) return isDowngrade.value ? t('update.btnRetryDowngrade') : t('update.btnRetryUpdate');
+  return isDowngrade.value ? t('update.btnDowngradeNow') : t('update.btnUpdateNow');
 });
 
 function handleClose() {
-  if (props.installing) return;
+  if (!canDismiss.value) return;
   emit('update:show', false);
 }
 </script>
@@ -60,78 +93,100 @@ function handleClose() {
 <template>
   <NModal
     :show="show"
-    :mask-closable="!installing"
-    :close-on-esc="!installing"
-    @update:show="(val) => { if (!installing) emit('update:show', val); }"
+    :mask-closable="canDismiss"
+    :close-on-esc="canDismiss"
+    @update:show="(val) => { if (canDismiss) emit('update:show', val); }"
   >
     <div class="sn-modal-card">
       <div class="sn-modal-header">
-        <span>发现新版本</span>
+        <span>{{ headerTitle }}</span>
         <button
-          v-if="!installing"
+          v-if="canDismiss"
           type="button"
           class="sn-modal-close"
-          aria-label="关闭"
+          :aria-label="isDownloadingInDock ? t('update.btnMinimizeDock') : t('common.close')"
           @click="handleClose"
         >
-          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-          </svg>
+          <NIcon :size="14"><CloseOutline /></NIcon>
         </button>
       </div>
 
       <div class="sn-modal-body">
-        <div v-if="updateInfo" class="update-version-row">
-          <span class="update-version-label">版本变更</span>
-          <span class="update-version-val">
-            {{ updateInfo.currentVersion }} → {{ updateInfo.latestVersion }}
-          </span>
+        <div v-if="checking" class="update-checking-box">
+          <NSpin size="small" />
+          <span>{{ t('update.checkingText') }}</span>
         </div>
 
-        <div v-if="formattedDate" class="update-version-row">
-          <span class="update-version-label">发布日期</span>
-          <span class="update-date-val">{{ formattedDate }}</span>
-        </div>
+        <template v-else>
+          <div v-if="updateInfo" class="update-version-row">
+            <span class="update-version-label">{{ isDowngrade ? t('update.labelDowngrade') : t('update.labelChange') }}</span>
+            <span class="update-version-val">
+              {{ updateInfo.currentVersion }} → {{ updateInfo.latestVersion }}
+            </span>
+          </div>
 
-        <div v-if="updateInfo?.notes" class="update-notes-box">
-          {{ updateInfo.notes }}
-        </div>
+          <div v-if="updateInfo?.serverVersion" class="update-version-row">
+            <span class="update-version-label">{{ t('update.labelServerVersion') }}</span>
+            <span class="update-date-val">{{ updateInfo.serverVersion }}</span>
+          </div>
 
-        <div v-if="installing" class="update-progress-wrap">
-          <NProgress
-            type="line"
-            :percentage="percentValue"
-            :processing="isIndeterminate || progress?.stage === 'installing'"
-            :show-indicator="false"
-            :height="6"
-            :border-radius="4"
-            color="var(--sn-brand)"
-            rail-color="var(--sn-bg-subtle)"
-          />
-          <div class="update-progress-text">{{ stageText }}</div>
-        </div>
+          <div v-if="formattedDate" class="update-version-row">
+            <span class="update-version-label">{{ t('update.labelPubDate') }}</span>
+            <span class="update-date-val">{{ formattedDate }}</span>
+          </div>
 
-        <div v-if="errorMsg" class="sn-form-error" role="alert">
-          {{ errorMsg }}
-        </div>
+          <div v-if="isForced && updateInfo?.message" class="sn-form-error" role="alert">
+            {{ updateInfo.message }}
+          </div>
+
+          <div v-if="updateInfo?.notes && (!isForced || updateInfo.notes !== updateInfo.message)" class="update-notes-box">
+            {{ updateInfo.notes }}
+          </div>
+
+          <div v-if="installing" class="update-progress-wrap">
+            <NProgress
+              type="line"
+              :percentage="percentValue"
+              :processing="isIndeterminate || progress?.stage === 'installing'"
+              :show-indicator="false"
+              :height="6"
+              :border-radius="4"
+              color="var(--sn-brand)"
+              rail-color="var(--sn-bg-subtle)"
+            />
+            <div class="update-progress-text">{{ stageText }}</div>
+          </div>
+
+          <div v-if="errorMsg" class="sn-form-error" role="alert">
+            {{ errorMsg }}
+          </div>
+        </template>
       </div>
 
       <div class="sn-modal-footer">
         <NButton
+          v-if="isDownloadingInDock"
+          class="sn-btn-action"
+          size="small"
+          @click="handleClose"
+        >
+          {{ t('update.btnBackground') }}
+        </NButton>
+        <NButton
+          v-else-if="!isForced && !checking"
           class="sn-btn-action"
           size="small"
           :disabled="installing"
           @click="handleClose"
         >
-          稍后再说
+          {{ t('update.btnLater') }}
         </NButton>
         <NButton
           class="sn-btn-action"
           size="small"
           type="primary"
-          :loading="installing"
-          :disabled="installing"
+          :loading="checking || installing"
+          :disabled="checking || installing || !updateInfo"
           @click="emit('confirm')"
         >
           {{ primaryLabel }}

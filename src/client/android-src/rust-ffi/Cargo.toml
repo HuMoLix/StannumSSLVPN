@@ -1,0 +1,24 @@
+[package]
+name = "stannum-android-ffi"
+version = "2027.102.50752"
+edition = "2021"
+description = "UniFFI bridge exposing stannum-core and stannum-protocol to Android Kotlin/Jetpack Compose"
+
+[lib]
+name = "stannum_android_ffi"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+
+[dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+stannum-core = { path = "../../rust-src" }
+stannum-protocol = { path = "../../../protocol" }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+uniffi = { version = "0.28", features = ["cli", "tokio"] }
+zeroize = "1"

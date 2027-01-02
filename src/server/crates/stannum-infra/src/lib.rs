@@ -12,8 +12,8 @@ use stannum_app::{
     ProfileService, RbacService, ReleaseService, SessionService, TunnelControlPort,
 };
 
-pub use config::{default_seed_users, SeedUserConfig, ServerConfig};
-pub use db::Database;
+pub use config::{SeedUserConfig, ServerConfig};
+pub use db::{BootstrapAdminNotice, Database};
 
 pub struct InfraRuntime {
     pub config: ServerConfig,
@@ -24,15 +24,16 @@ pub struct InfraRuntime {
 impl InfraRuntime {
     pub fn build(config: ServerConfig, tunnel: Arc<dyn TunnelControlPort>) -> Self {
         let db = Arc::new(Database::new(&config));
-        let user_repo = Arc::new(db::repos::JsonUserRepo(db.clone()));
-        let role_repo = Arc::new(db::repos::JsonRoleRepo(db.clone()));
-        let license_repo = Arc::new(db::repos::JsonLicenseRepo(db.clone()));
-        let device_repo = Arc::new(db::repos::JsonDeviceRepo(db.clone()));
-        let gateway_repo = Arc::new(db::repos::JsonGatewayRepo(db.clone()));
-        let session_repo = Arc::new(db::repos::JsonSessionRepo(db.clone()));
-        let audit_repo = Arc::new(db::repos::JsonAuditRepo(db.clone()));
+        let user_repo = Arc::new(db::repos::SqliteUserRepo(db.clone()));
+        let role_repo = Arc::new(db::repos::SqliteRoleRepo(db.clone()));
+        let license_repo = Arc::new(db::repos::SqliteLicenseRepo(db.clone()));
+        let device_repo = Arc::new(db::repos::SqliteDeviceRepo(db.clone()));
+        let gateway_repo = Arc::new(db::repos::SqliteGatewayRepo(db.clone()));
+        let session_repo = Arc::new(db::repos::SqliteSessionRepo(db.clone()));
+        let settings_repo = Arc::new(db::repos::SqliteServerSettingsRepo(db.clone()));
+        let audit_repo = Arc::new(db::repos::SqliteAuditRepo(db.clone()));
 
-        let token_store = Arc::new(cache::MemoryTokenStore::default());
+        let token_store = Arc::new(cache::SqliteTokenStore(db.clone()));
         let rate_limiter = Arc::new(cache::SlidingWindowRateLimiter::new(config.rate_limit_rpm));
         let gw_cache = Arc::new(cache::MemoryGatewayStateCache::new(
             config.listen_addr.to_string(),
@@ -62,14 +63,21 @@ impl InfraRuntime {
         let profile = Arc::new(ProfileService::new(user_repo.clone(), license_repo.clone()));
         let devices = Arc::new(DeviceService::new(
             user_repo.clone(),
-            device_repo,
+            device_repo.clone(),
             tunnel.clone(),
             audit.clone(),
         ));
-        let licenses = Arc::new(LicenseService::new(license_repo, audit.clone()));
+        let licenses = Arc::new(LicenseService::new(
+            license_repo.clone(),
+            user_repo.clone(),
+            tunnel.clone(),
+            audit.clone(),
+        ));
         let rbac = Arc::new(RbacService::new(
             user_repo.clone(),
             role_repo,
+            license_repo,
+            device_repo,
             hasher,
             tunnel.clone(),
             audit.clone(),
@@ -78,6 +86,8 @@ impl InfraRuntime {
             gateway_repo,
             gw_cache,
             tunnel.clone(),
+            settings_repo,
+            audit.clone(),
             config.server_version.clone(),
         ));
         let sessions = Arc::new(SessionService::new(

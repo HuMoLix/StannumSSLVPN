@@ -1,6 +1,6 @@
 [package]
 name = "stannum-sslvpn"
-version = "2026.1231.5798"
+version = "2027.102.50752"
 description = "Stannum SSLVPN — Rust + Tauri 2 + Vite desktop client"
 authors = ["Stannum Team"]
 edition = "2021"
@@ -13,13 +13,18 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "charset", "http2", "json", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 stannum-core = { path = "../../rust-src" }
 stannum-protocol = { path = "../../../protocol" }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+tokio = { version = "1", features = ["fs", "rt-multi-thread", "sync", "time", "macros"] }
+zeroize = "1"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"

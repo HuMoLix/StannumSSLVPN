@@ -33,6 +33,7 @@ tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+bytes = "1"
 stannum-core = { path = "../../../client/rust-src" }
 tower = { version = "0.5", features = ["util"] }
 

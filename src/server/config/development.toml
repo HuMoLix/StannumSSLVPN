@@ -4,5 +4,5 @@ api_listen_addr = "127.0.0.1:18443"
 tun_enabled = false
 strict_init_check = false
 auto_generate_cert = true
-data_file = "data/stannum-dev.json"
+database_path = "data/stannum-dev.db"
 rate_limit_rpm = 1200

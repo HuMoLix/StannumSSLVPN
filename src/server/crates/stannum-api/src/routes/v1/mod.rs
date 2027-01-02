@@ -9,6 +9,7 @@ pub mod updates;
 use axum::Router;
 
 use crate::middleware::auth::require_auth;
+use crate::middleware::timestamp::require_api_security_layer;
 use crate::state::ApiState;
 
 pub fn router(state: ApiState) -> Router<ApiState> {
@@ -26,5 +27,9 @@ pub fn router(state: ApiState) -> Router<ApiState> {
         .nest("/gateways", gateways::router())
         .nest("/updates", updates::router())
         .merge(authed_user)
-        .nest("/admin", admin::router(state))
+        .nest("/admin", admin::router(state.clone()))
+        .route_layer(axum::middleware::from_fn_with_state(
+            state,
+            require_api_security_layer,
+        ))
 }

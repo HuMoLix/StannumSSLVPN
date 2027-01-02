@@ -6,11 +6,17 @@ pub fn build_spec() -> Value {
         "info": {
             "title": "Stannum SSLVPN API",
             "version": "1.0.0",
-            "description": "External HTTPS control-plane and discovery API served on the same TLS 1.3 port as STP-1 via ALPN (`http/1.1` vs `stannum-stp1`)."
+            "description": "External HTTPS control-plane and discovery API served on the same TLS 1.3 port as STP-1 v2 via ALPN (`h2`/`http/1.1` vs `h3` QUIC). All JSON responses (except `/openapi.json`) use the unified `stannum_protocol::ApiResponse<T>` envelope (13-digit Unix ms `timestamp`). `/api/hi` requires `x-stannum-fp`, `x-stannum-client-version`, `x-stannum-protocol-version`, `x-stannum-timestamp`, and `x-stannum-nonce`, and returns `apiEncPubkey`, `spkiSha256`, and TLS channel-binding `x-stannum-cb-sig`. All `/api/v1/*` routes enforce timestamp freshness, nonce replay protection, TLS 1.3 channel-binding HMAC (`x-stannum-cb-sig`), and mandatory X25519+HKDF+ChaCha20-Poly1305 E2EE envelopes (`x-stannum-enc`, `x-stannum-epk`, and `x-stannum-aad-tag` for empty bodies)."
         },
         "paths": {
             "/api/hi": {
                 "get": { "summary": "Server discovery, STP-1 protocol check, and client version gate" }
+            },
+            "/api/update/version": {
+                "get": { "summary": "Query required client version and fallback installer availability" }
+            },
+            "/api/update/download": {
+                "get": { "summary": "Download stored client installer package (?platform=win&arch=amd64&version=latest)" }
             },
             "/healthz": { "get": { "summary": "Liveness probe" } },
             "/readyz": { "get": { "summary": "Readiness probe and online tunnel count" } },

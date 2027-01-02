@@ -40,8 +40,8 @@ fn base64_encode(input: &[u8]) -> String {
     out
 }
 
-fn to_data_url(bytes: &[u8], ext: &str) -> Result<String, String> {
-    let mime = mime_for_ext(ext).ok_or_else(|| "不支持的图片格式".to_string())?;
+fn to_data_url(bytes: &[u8], ext: &str, err_msg: &str) -> Result<String, String> {
+    let mime = mime_for_ext(ext).ok_or_else(|| err_msg.to_string())?;
     Ok(format!("data:{mime};base64,{}", base64_encode(bytes)))
 }
 
@@ -60,7 +60,7 @@ pub fn load_saved_avatar(config_dir: &Path) -> Option<String> {
         if path.is_file() {
             if let Ok(bytes) = fs::read(&path) {
                 if !bytes.is_empty() && bytes.len() <= MAX_AVATAR_BYTES {
-                    if let Ok(url) = to_data_url(&bytes, ext) {
+                    if let Ok(url) = to_data_url(&bytes, ext, "unsupported image format") {
                         return Some(url);
                     }
                 }
@@ -164,13 +164,17 @@ fn open_native_file_dialog(hwnd_owner: isize, filter_str: &str, title_str: &str)
     Some(PathBuf::from(OsString::from_wide(&file_buf[..len])))
 }
 
-pub fn pick_and_save_avatar(config_dir: PathBuf, hwnd_owner: isize) -> Result<Option<String>, String> {
+pub fn pick_and_save_avatar(
+    config_dir: PathBuf,
+    hwnd_owner: isize,
+    locale: crate::i18n::AppLocale,
+) -> Result<Option<String>, String> {
     #[cfg(target_os = "windows")]
     {
         let Some(path) = open_native_file_dialog(
             hwnd_owner,
-            "图片文件 (*.png;*.jpg;*.jpeg;*.webp;*.bmp)\0*.png;*.jpg;*.jpeg;*.webp;*.bmp\0所有文件 (*.*)\0*.*\0\0",
-            "选择头像图片\0",
+            locale.avatar_dialog_filter(),
+            locale.avatar_dialog_title(),
         ) else {
             return Ok(None);
         };
@@ -180,39 +184,42 @@ pub fn pick_and_save_avatar(config_dir: PathBuf, hwnd_owner: isize) -> Result<Op
             .and_then(|e| e.to_str())
             .map(|e| e.to_ascii_lowercase())
             .filter(|e| ALLOWED_EXTS.contains(&e.as_str()))
-            .ok_or_else(|| "请选择 PNG、JPG、WEBP 或 BMP 格式的图片".to_string())?;
+            .ok_or_else(|| locale.err_unsupported_image().to_string())?;
 
-        let meta = fs::metadata(&path).map_err(|e| format!("读取图片信息失败：{e}"))?;
+        let meta = fs::metadata(&path).map_err(|e| locale.err_avatar_read_meta(&e))?;
         if meta.len() as usize > MAX_AVATAR_BYTES {
-            return Err("头像图片不能超过 5 MB".to_string());
+            return Err(locale.err_avatar_too_large().to_string());
         }
 
-        let bytes = fs::read(&path).map_err(|e| format!("读取图片失败：{e}"))?;
+        let bytes = fs::read(&path).map_err(|e| locale.err_avatar_read(&e))?;
         if bytes.is_empty() {
-            return Err("所选图片文件为空".to_string());
+            return Err(locale.err_avatar_empty().to_string());
         }
 
-        fs::create_dir_all(&config_dir).map_err(|e| format!("创建配置目录失败：{e}"))?;
+        fs::create_dir_all(&config_dir).map_err(|e| locale.err_avatar_save(&e))?;
         remove_old_avatars(&config_dir);
         let dest = config_dir.join(format!("avatar.{ext}"));
-        fs::write(&dest, &bytes).map_err(|e| format!("保存头像失败：{e}"))?;
+        fs::write(&dest, &bytes).map_err(|e| locale.err_avatar_save(&e))?;
 
-        to_data_url(&bytes, &ext).map(Some)
+        to_data_url(&bytes, &ext, locale.err_unsupported_image()).map(Some)
     }
     #[cfg(not(target_os = "windows"))]
     {
         let _ = (config_dir, hwnd_owner);
-        Err("当前平台暂不支持系统文件对话框".to_string())
+        Err(locale.err_file_dialog_unsupported().to_string())
     }
 }
 
-pub fn pick_executable_name(hwnd_owner: isize) -> Result<Option<String>, String> {
+pub fn pick_executable_name(
+    hwnd_owner: isize,
+    locale: crate::i18n::AppLocale,
+) -> Result<Option<String>, String> {
     #[cfg(target_os = "windows")]
     {
         let Some(path) = open_native_file_dialog(
             hwnd_owner,
-            "应用程序 (*.exe)\0*.exe\0所有文件 (*.*)\0*.*\0\0",
-            "选择应用程序\0",
+            locale.exe_dialog_filter(),
+            locale.exe_dialog_title(),
         ) else {
             return Ok(None);
         };
@@ -227,6 +234,6 @@ pub fn pick_executable_name(hwnd_owner: isize) -> Result<Option<String>, String>
     #[cfg(not(target_os = "windows"))]
     {
         let _ = hwnd_owner;
-        Err("当前平台暂不支持系统文件对话框".to_string())
+        Err(locale.err_file_dialog_unsupported().to_string())
     }
 }

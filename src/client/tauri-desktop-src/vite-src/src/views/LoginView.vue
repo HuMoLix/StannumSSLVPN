@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import LoginForm from '../components/LoginForm.vue';
 import LoginHeader from '../components/LoginHeader.vue';
 import LoginStatusBar, { type StatusTone } from '../components/LoginStatusBar.vue';
+import { useI18n } from '../i18n';
 import type { LoginPrefs, LoginRequest } from '../types';
 
 defineProps<{
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   removeServer: [host: string];
 }>();
 
+const { t } = useI18n();
 const statusVisible = ref(false);
 const statusMessage = ref('');
 const statusTone = ref<StatusTone>('info');
@@ -41,28 +43,28 @@ function handleSubmit(req: LoginRequest) {
 
   if (!req.server.trim()) {
     invalidField.value = 'server';
-    showStatus('请输入服务器地址', 'error');
+    showStatus(t('login.errServerRequired'), 'error');
     return;
   }
   if (!req.account.trim()) {
     invalidField.value = 'account';
-    showStatus('请输入账号', 'error');
+    showStatus(t('login.errAccountRequired'), 'error');
     return;
   }
   if (!req.password) {
     invalidField.value = 'password';
-    showStatus('请输入密码', 'error');
+    showStatus(t('login.errPasswordRequired'), 'error');
     return;
   }
   if (!req.agreedTerms) {
     invalidField.value = 'agreement';
-    showStatus('请先阅读并同意用户协议和隐私政策', 'error');
+    showStatus(t('login.errAgreementRequired'), 'error');
     return;
   }
 
   invalidField.value = '';
   submitting.value = true;
-  showStatus('正在连接服务器...', 'loading');
+  showStatus(t('login.stageCheckingServer'), 'loading');
   emit('loginSuccess', req);
 }
 
@@ -79,6 +81,10 @@ defineExpose({
   setNotice(msg: string, tone: StatusTone = 'success') {
     submitting.value = false;
     showStatus(msg, tone);
+  },
+  resetSubmitting() {
+    submitting.value = false;
+    statusVisible.value = false;
   },
 });
 </script>

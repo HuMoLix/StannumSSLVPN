@@ -2,8 +2,31 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-pub const GIB: u64 = 1024 * 1024 * 1024;
-pub const DEFAULT_NEW_USER_QUOTA_BYTES: u64 = 50 * GIB;
+pub const GIB: i128 = 1024 * 1024 * 1024;
+pub const TIB: i128 = 1024 * GIB;
+pub const PIB: i128 = 1024 * TIB;
+
+/// Threshold above which UI displays the infinite symbol (`> 1000 TB`).
+pub const INFINITE_TRAFFIC_THRESHOLD_BYTES: i128 = 1000 * TIB;
+/// Traffic added when redeeming an "unlimited traffic" activation code (`9999 TB`).
+pub const LICENSE_UNLIMITED_TRAFFIC_BYTES: i128 = 9999 * TIB;
+/// Initial traffic quota assigned to the Super Admin (`9999 PB`).
+pub const SUPER_ADMIN_TRAFFIC_BYTES: i128 = 9999 * PIB;
+
+/// Threshold above which UI displays the infinite symbol (`> 1000 Years`).
+pub const INFINITE_DURATION_THRESHOLD_DAYS: i32 = 1000 * 365;
+/// Duration added for "unlimited duration" licenses and Super Admin (`9999 Years`).
+pub const UNLIMITED_DURATION_DAYS: i32 = 9999 * 365;
+
+pub const DEFAULT_NEW_USER_QUOTA_BYTES: i128 = 50 * GIB;
+
+pub fn is_infinite_duration(days: i32) -> bool {
+    days > INFINITE_DURATION_THRESHOLD_DAYS
+}
+
+pub fn is_infinite_traffic(bytes: i128) -> bool {
+    bytes > INFINITE_TRAFFIC_THRESHOLD_BYTES
+}
 
 pub fn now_unix_secs() -> u64 {
     SystemTime::now()
@@ -30,7 +53,20 @@ pub fn format_datetime_now() -> String {
     format!("{y:04}-{m:02}-{d:02} {hh:02}:{mm:02}")
 }
 
+pub fn format_datetime_from_unix_secs(unix_secs: u64) -> String {
+    let secs = unix_secs.saturating_add(8 * 3600);
+    let (y, m, d) = civil_from_days((secs / 86_400) as i64);
+    let tod = secs % 86_400;
+    let hh = tod / 3600;
+    let mm = (tod % 3600) / 60;
+    let ss = tod % 60;
+    format!("{y:04}-{m:02}-{d:02} {hh:02}:{mm:02}:{ss:02}")
+}
+
 pub fn format_expiry_after_days(days: i32) -> String {
+    if is_infinite_duration(days) {
+        return "永久有效".to_string();
+    }
     if days <= 0 {
         return "已到期".to_string();
     }

@@ -4,4 +4,4 @@ pub mod token_store;
 
 pub use gateway_state::MemoryGatewayStateCache;
 pub use rate_limiter::SlidingWindowRateLimiter;
-pub use token_store::MemoryTokenStore;
+pub use token_store::SqliteTokenStore;

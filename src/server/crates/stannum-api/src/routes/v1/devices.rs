@@ -5,7 +5,7 @@ use stannum_domain::TokenClaims;
 
 use crate::dto::device::{DeviceBinding, UnbindResultDto};
 use crate::error::ApiResult;
-use crate::response::ApiResponse;
+use crate::response::{self, ApiResponse};
 use crate::state::ApiState;
 
 pub fn router() -> Router<ApiState> {
@@ -19,7 +19,7 @@ async fn list_my_devices(
     Extension(claims): Extension<TokenClaims>,
 ) -> ApiResult<Json<ApiResponse<Vec<DeviceBinding>>>> {
     let list = state.services.devices.list_user_devices(&claims.sub).await?;
-    Ok(ApiResponse::ok(list))
+    Ok(response::ok(list))
 }
 
 async fn unbind_my_device(
@@ -28,7 +28,7 @@ async fn unbind_my_device(
 ) -> ApiResult<Json<ApiResponse<UnbindResultDto>>> {
     let (unbind_remaining, unbind_quota) =
         state.services.devices.unbind_user_device(&claims.sub).await?;
-    Ok(ApiResponse::ok(UnbindResultDto {
+    Ok(response::ok(UnbindResultDto {
         unbind_remaining,
         unbind_quota,
     }))

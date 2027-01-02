@@ -7,6 +7,8 @@ pub enum DomainError {
     #[error("{0}")]
     Forbidden(String),
     #[error("{0}")]
+    UserBanned(String),
+    #[error("{0}")]
     NotFound(String),
     #[error("{0}")]
     Conflict(String),

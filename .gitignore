@@ -1,6 +1,11 @@
 # Local build scripts & agent rules
 scripts/
 AGENTS.md
+AGENT-SETUP.md
+.agents/
+.cargo/
+src/client/tauri-desktop-src/desktop-src/.cargo/
+vm/
 
 # Environment & Secrets
 .env
@@ -21,6 +26,7 @@ src/server/config/*.local.toml
 *.local
 
 # Rust / Tauri
+/target/
 **/target/
 **/*.rs.bk
 *.pdb

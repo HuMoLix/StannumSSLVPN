@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use stannum_domain::{ReleaseCheckInfo, ServerHiInfo};
+use stannum_domain::{ClientVersionContext, ReleaseCheckInfo, ServerHiInfo};
 
 use crate::ports::ReleaseProvider;
 
@@ -13,11 +13,11 @@ impl ReleaseService {
         Self { provider }
     }
 
-    pub fn server_hi(&self) -> ServerHiInfo {
-        self.provider.server_hi()
+    pub fn server_hi(&self, ctx: &ClientVersionContext) -> ServerHiInfo {
+        self.provider.server_hi(ctx)
     }
 
-    pub fn check_update(&self, client_version: &str) -> ReleaseCheckInfo {
-        self.provider.check_update(client_version)
+    pub fn check_update(&self, ctx: &ClientVersionContext) -> ReleaseCheckInfo {
+        self.provider.check_update(ctx)
     }
 }

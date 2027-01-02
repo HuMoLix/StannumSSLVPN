@@ -17,15 +17,22 @@ import {
   performCloseAction,
   pickAvatar,
   register,
+  rejectServerCertificate,
   removeServerHistory,
   subscribeCloseRequested,
   subscribeLoginStage,
+  subscribeServerCertTrust,
+  subscribeServerForceUpdate,
   subscribeServerUpdateNotice,
   subscribeState,
+  subscribeTunnelStage,
   subscribeUpdaterProgress,
+  trustServerCertificate,
   unbindDevice,
   updateSettings,
+  type TunnelStageEvent,
 } from './api';
+import CertTrustModal from './components/CertTrustModal.vue';
 import ChangePasswordModal from './components/ChangePasswordModal.vue';
 import CloseConfirmModal from './components/CloseConfirmModal.vue';
 import DocModal from './components/DocModal.vue';
@@ -34,8 +41,10 @@ import LoginBackdrop from './components/LoginBackdrop.vue';
 import LogoutModal from './components/LogoutModal.vue';
 import SidebarPanel from './components/SidebarPanel.vue';
 import UnbindDeviceModal from './components/UnbindDeviceModal.vue';
+import UpdateDownloadDock from './components/UpdateDownloadDock.vue';
 import UpdateModal from './components/UpdateModal.vue';
 import WindowControls from './components/WindowControls.vue';
+import { useI18n } from './i18n';
 import type {
   AppSettings,
   AppSnapshot,
@@ -44,6 +53,7 @@ import type {
   LoginRequest,
   NavTab,
   RegisterRequest,
+  ServerCertChallenge,
   UpdateCheckResult,
   UpdateProgressEvent,
 } from './types';
@@ -55,6 +65,7 @@ import RegisterView from './views/RegisterView.vue';
 import SettingsView from './views/SettingsView.vue';
 
 const message = useMessage();
+const { t, syncLocaleSetting } = useI18n();
 const snap = ref<AppSnapshot | null>(null);
 const authView = ref<'login' | 'register'>('login');
 const activeTab = ref<NavTab>('connection');
@@ -64,6 +75,7 @@ const unbindModalOpen = ref(false);
 const licenseHistoryOpen = ref(false);
 const changePwdOpen = ref(false);
 const vpnBusy = ref(false);
+const connectStage = ref<TunnelStageEvent | null>(null);
 const docModal = ref<'tos' | 'privacy' | null>(null);
 const checkingUpdate = ref(false);
 const updateModalOpen = ref(false);
@@ -72,6 +84,11 @@ const installingUpdate = ref(false);
 const updateProgress = ref<UpdateProgressEvent | null>(null);
 const updateError = ref('');
 const avatarUrl = ref<string | null>(null);
+const certChallenge = ref<ServerCertChallenge | null>(null);
+const certModalOpen = ref(false);
+const certModalBusy = ref(false);
+const pendingLoginReq = ref<LoginRequest | null>(null);
+const pendingRegisterReq = ref<RegisterRequest | null>(null);
 const loginViewRef = ref<InstanceType<typeof LoginView> | null>(null);
 const registerViewRef = ref<InstanceType<typeof RegisterView> | null>(null);
 
@@ -79,16 +96,26 @@ let unlisten: (() => void) | undefined;
 let unlistenUpdater: (() => void) | undefined;
 let unlistenClose: (() => void) | undefined;
 let unlistenLoginStage: (() => void) | undefined;
+let unlistenTunnelStage: (() => void) | undefined;
 let unlistenServerUpdate: (() => void) | undefined;
+let unlistenForceUpdate: (() => void) | undefined;
+let unlistenCertTrust: (() => void) | undefined;
+let forceUpdateTimer: number | undefined;
 
 onMounted(async () => {
   snap.value = await getSnapshot();
+  syncLocaleSetting(snap.value.settings.language);
   avatarUrl.value = await getAvatar();
   unlisten = await subscribeState((next) => {
     snap.value = next;
+    syncLocaleSetting(next.settings.language);
   });
   unlistenUpdater = await subscribeUpdaterProgress((ev) => {
     updateProgress.value = ev;
+    if (ev.stage === 'error') {
+      installingUpdate.value = false;
+      updateError.value = ev.message;
+    }
   });
   unlistenClose = await subscribeCloseRequested(() => {
     closeModalOpen.value = true;
@@ -96,20 +123,47 @@ onMounted(async () => {
   unlistenLoginStage = await subscribeLoginStage((stage) => {
     loginViewRef.value?.setLoadingStage(stage);
   });
+  unlistenTunnelStage = await subscribeTunnelStage((ev) => {
+    connectStage.value = ev.stage ? ev : null;
+  });
   unlistenServerUpdate = await subscribeServerUpdateNotice((notice) => {
     if (notice.message) {
       message.warning(notice.message, { duration: 6000 });
     }
   });
-  void handleCheckUpdate(true);
+  unlistenForceUpdate = await subscribeServerForceUpdate((notice) => {
+    const tip = notice.message || t('login.errClientOutdated');
+    loginViewRef.value?.setLoginError(tip);
+    if (forceUpdateTimer !== undefined) {
+      window.clearTimeout(forceUpdateTimer);
+    }
+    forceUpdateTimer = window.setTimeout(() => {
+      forceUpdateTimer = undefined;
+      updateInfo.value = null;
+      updateError.value = '';
+      updateProgress.value = null;
+      void handleCheckUpdate(true, notice.server);
+    }, 1500);
+  });
+  unlistenCertTrust = await subscribeServerCertTrust((challenge) => {
+    certChallenge.value = challenge;
+    certModalOpen.value = true;
+    certModalBusy.value = false;
+  });
 });
 
 onUnmounted(() => {
+  if (forceUpdateTimer !== undefined) {
+    window.clearTimeout(forceUpdateTimer);
+  }
   unlisten?.();
   unlistenUpdater?.();
   unlistenClose?.();
   unlistenLoginStage?.();
+  unlistenTunnelStage?.();
   unlistenServerUpdate?.();
+  unlistenForceUpdate?.();
+  unlistenCertTrust?.();
 });
 
 const footerText = computed(() =>
@@ -124,7 +178,7 @@ async function handleOpenSplitRules() {
   try {
     await openSplitRulesWindow();
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '打开规则代理窗口失败');
+    message.error(typeof err === 'string' ? err : t('conn.toastSplitRulesFailed'));
   }
 }
 
@@ -132,52 +186,111 @@ async function handleOpenAdmin() {
   try {
     await openAdminWindow();
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '打开管理面板失败');
+    message.error(typeof err === 'string' ? err : t('conn.toastAdminFailed'));
   }
 }
 
 async function handleLogin(req: LoginRequest) {
+  pendingLoginReq.value = req;
+  pendingRegisterReq.value = null;
   try {
     const next = await login(req);
+    pendingLoginReq.value = null;
     snap.value = next;
     activeTab.value = 'connection';
     authView.value = 'login';
   } catch (err) {
-    const msg = typeof err === 'string' ? err : '登录失败，请稍后重试';
+    const msg = typeof err === 'string' ? err : t('login.errFailed');
+    if (msg === '__CERT_TRUST_REQUIRED__') {
+      loginViewRef.value?.resetSubmitting();
+      return;
+    }
+    pendingLoginReq.value = null;
     loginViewRef.value?.setLoginError(msg);
   }
 }
 
 async function handleRegister(req: RegisterRequest) {
+  pendingRegisterReq.value = req;
+  pendingLoginReq.value = null;
   try {
     const next = await register(req);
+    pendingRegisterReq.value = null;
     snap.value = next;
-    registerViewRef.value?.setSuccess('激活注册成功，正在返回登录...');
+    registerViewRef.value?.setSuccess(t('register.successRedirect'));
     window.setTimeout(async () => {
       authView.value = 'login';
       await nextTick();
-      loginViewRef.value?.setNotice('注册成功，请使用账号登录', 'success');
+      loginViewRef.value?.setNotice(t('register.successNotice'), 'success');
     }, 550);
   } catch (err) {
-    const msg = typeof err === 'string' ? err : '注册失败，请稍后重试';
+    const msg = typeof err === 'string' ? err : t('register.errFailed');
+    if (msg === '__CERT_TRUST_REQUIRED__') {
+      registerViewRef.value?.resetSubmitting();
+      return;
+    }
+    pendingRegisterReq.value = null;
     registerViewRef.value?.setError(msg);
+  }
+}
+
+async function handleTrustCert(challenge: ServerCertChallenge) {
+  if (certModalBusy.value) return;
+  certModalBusy.value = true;
+  try {
+    snap.value = await trustServerCertificate(challenge.server, challenge.spkiSha256);
+    certModalOpen.value = false;
+    certChallenge.value = null;
+    if (challenge.mode === 'register' && pendingRegisterReq.value) {
+      const req = { ...pendingRegisterReq.value, server: challenge.server };
+      await handleRegister(req);
+    } else if (pendingLoginReq.value) {
+      const req = { ...pendingLoginReq.value, server: challenge.server };
+      await handleLogin(req);
+    }
+  } catch (err) {
+    message.error(typeof err === 'string' ? err : t('certTrust.saveFailed'));
+  } finally {
+    certModalBusy.value = false;
+  }
+}
+
+async function handleRejectCert(challenge: ServerCertChallenge | null) {
+  certModalOpen.value = false;
+  certChallenge.value = null;
+  certModalBusy.value = false;
+  pendingLoginReq.value = null;
+  pendingRegisterReq.value = null;
+  if (challenge) {
+    await rejectServerCertificate(challenge.server).catch(() => {});
+  }
+  const msg = t('certTrust.rejectedToast');
+  if (authView.value === 'register') {
+    registerViewRef.value?.setError(msg);
+  } else {
+    loginViewRef.value?.setLoginError(msg);
   }
 }
 
 async function handleRemoveServer(host: string) {
   snap.value = await removeServerHistory(host);
-  message.info(`已删除历史服务器：${host}`);
+  message.info(t('login.historyDeleted', { host }));
 }
 
 async function handleConnectVpn() {
   if (vpnBusy.value) return;
   vpnBusy.value = true;
+  connectStage.value = {
+    stage: 'checking_adapter',
+    message: t('conn.stageCheckingAdapter'),
+  };
   try {
     snap.value = await connectVpn();
-    message.success('已建立 VPN 连接');
+    message.success(t('conn.toastConnected'));
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '连接失败');
+    message.error(typeof err === 'string' ? err : t('conn.toastConnectFailed'));
   } finally {
+    connectStage.value = null;
     vpnBusy.value = false;
   }
 }
@@ -187,9 +300,9 @@ async function handleDisconnectVpn() {
   vpnBusy.value = true;
   try {
     snap.value = await disconnectVpn();
-    message.info('已断开 VPN 连接');
+    message.info(t('conn.toastDisconnected'));
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '断开失败');
+    message.error(typeof err === 'string' ? err : t('conn.toastDisconnectFailed'));
   } finally {
     vpnBusy.value = false;
   }
@@ -205,7 +318,7 @@ async function handleUpdateSettings(nextSettings: AppSettings) {
   try {
     snap.value = await updateSettings(nextSettings);
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '保存设置失败');
+    message.error(typeof err === 'string' ? err : t('settings.saveFailed'));
   }
 }
 
@@ -220,7 +333,7 @@ async function handleToggleDebug() {
 async function handleExportLogs() {
   try {
     const res = await exportLogs();
-    message.success(`日志已导出：${res.path}`);
+    message.success(t('about.logsExported', { path: res.path }));
   } catch (err) {
     message.error(String(err));
   }
@@ -241,10 +354,10 @@ async function handleConfirmClose(action: CloseAction, remember: boolean) {
       };
     }
     if (action === 'tray') {
-      message.info('已隐藏至系统托盘');
+      message.info(t('closeConfirm.hiddenToast'));
     }
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '执行关闭操作失败');
+    message.error(typeof err === 'string' ? err : t('closeConfirm.failed'));
   }
 }
 
@@ -253,10 +366,10 @@ async function handlePickAvatar() {
     const nextUrl = await pickAvatar();
     if (nextUrl) {
       avatarUrl.value = nextUrl;
-      message.success('头像已更新');
+      message.success(t('profile.toastAvatarUpdated'));
     }
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '修改头像失败');
+    message.error(typeof err === 'string' ? err : t('profile.toastAvatarFailed'));
   }
 }
 
@@ -264,7 +377,7 @@ async function handleUnbindDevice() {
   try {
     snap.value = await unbindDevice();
     unbindModalOpen.value = false;
-    message.warning('已解除绑定，请重启软件');
+    message.warning(t('unbind.success'));
   } catch (err) {
     unbindModalOpen.value = false;
     message.error(String(err));
@@ -275,33 +388,35 @@ async function handleChangePassword(req: ChangePasswordRequest) {
   try {
     await changePassword(req);
     changePwdOpen.value = false;
-    message.success('密码已更改');
+    message.success(t('changePwd.success'));
   } catch (err) {
-    message.error(typeof err === 'string' ? err : '密码更改失败');
+    message.error(typeof err === 'string' ? err : t('changePwd.failed'));
   }
 }
 
-async function handleCheckUpdate(silent = false) {
+async function handleCheckUpdate(fromForceUpdate = false, serverOverride?: string) {
   if (checkingUpdate.value) return;
   checkingUpdate.value = true;
+  updateError.value = '';
+  updateProgress.value = null;
   try {
-    const res = await checkUpdate();
-    if (res.hasUpdate) {
-      updateInfo.value = res;
-      updateError.value = '';
-      updateProgress.value = null;
-      updateModalOpen.value = true;
-    } else if (!silent) {
-      if (!res.configured) {
-        message.warning(res.message);
-      } else {
+    const res = await checkUpdate(serverOverride);
+    if (res.shouldCloseModal) {
+      updateModalOpen.value = false;
+      updateInfo.value = null;
+      if (!fromForceUpdate) {
         message.success(res.message);
+      } else if (res.message) {
+        loginViewRef.value?.setNotice(res.message, 'success');
       }
+      return;
     }
+    updateInfo.value = res;
+    updateModalOpen.value = true;
   } catch (err) {
-    if (!silent) {
-      message.error(typeof err === 'string' ? err : '检查更新失败，请稍后重试');
-    }
+    const msg = typeof err === 'string' ? err : t('update.checkFailed');
+    updateModalOpen.value = false;
+    message.error(msg);
   } finally {
     checkingUpdate.value = false;
   }
@@ -311,20 +426,28 @@ async function handleInstallUpdate() {
   if (installingUpdate.value) return;
   installingUpdate.value = true;
   updateError.value = '';
-  updateProgress.value = { stage: 'downloading', downloaded: 0, total: null, percent: 0 };
+  updateProgress.value = {
+    stage: 'connecting',
+    source: 'github',
+    downloaded: 0,
+    total: null,
+    percent: null,
+    targetVersion: updateInfo.value?.latestVersion ?? '',
+    message: t('update.stageConnecting'),
+  };
   try {
     await installUpdate();
   } catch (err) {
     installingUpdate.value = false;
-    updateError.value = typeof err === 'string' ? err : '下载或安装更新失败';
+    updateError.value = typeof err === 'string' ? err : t('update.installFailed');
   }
 }
 
 function handleCopy(text: string, label: string) {
   navigator.clipboard
     ?.writeText(text)
-    .then(() => message.success(`已复制${label}`))
-    .catch(() => message.error('复制失败'));
+    .then(() => message.success(t('common.copied', { label })))
+    .catch(() => message.error(t('common.copyFailed')));
 }
 </script>
 
@@ -378,9 +501,11 @@ function handleCopy(text: string, label: string) {
               v-if="activeTab === 'connection'"
               :connection="snap.connection"
               :tunnel-mode="snap.settings.tunnelMode"
+              :tunnel-engine="snap.settings.tunnelEngine"
               :split-rules-count="enabledSplitRuleCount"
               :split-default-action="snap.settings.splitDefaultAction"
               :busy="vpnBusy"
+              :connect-stage="connectStage"
               @connect="handleConnectVpn"
               @disconnect="handleDisconnectVpn"
               @copy="handleCopy"
@@ -392,7 +517,7 @@ function handleCopy(text: string, label: string) {
               :profile="snap.profile"
               :machine-id="snap.device.machineId"
               :avatar-url="avatarUrl"
-              @avatar-change="(url) => { avatarUrl = url; message.success('头像已更新'); }"
+              @avatar-change="(url) => { avatarUrl = url; message.success(t('profile.toastAvatarUpdated')); }"
               @pick-avatar="handlePickAvatar"
               @open-change-password="changePwdOpen = true"
               @open-license-history="licenseHistoryOpen = true"
@@ -415,6 +540,7 @@ function handleCopy(text: string, label: string) {
             <SettingsView
               v-else-if="activeTab === 'settings'"
               :settings="snap.settings"
+              :connection-status="snap.connection.status"
               @update="handleUpdateSettings"
               @open-split-rules="handleOpenSplitRules"
             />
@@ -437,13 +563,26 @@ function handleCopy(text: string, label: string) {
       />
       <UpdateModal
         v-model:show="updateModalOpen"
+        :checking="checkingUpdate"
         :update-info="updateInfo"
         :installing="installingUpdate"
         :progress="updateProgress"
         :error-msg="updateError"
         @confirm="handleInstallUpdate"
       />
+      <UpdateDownloadDock
+        :progress="updateProgress"
+        @dismiss="() => { updateProgress = null; }"
+      />
       <DocModal :doc="docModal" @close="docModal = null" />
+      <CertTrustModal
+        :show="certModalOpen"
+        :challenge="certChallenge"
+        :busy="certModalBusy"
+        @trust="handleTrustCert"
+        @reject="handleRejectCert"
+        @copy="handleCopy"
+      />
     </template>
   </div>
 </template>

@@ -36,9 +36,13 @@ jobs:
       semver: ${{ steps.meta.outputs.semver }}
       build_date: ${{ steps.meta.outputs.build_date }}
       build_hash: ${{ steps.meta.outputs.build_hash }}
+      supported_server_versions: ${{ steps.meta.outputs.supported_server_versions }}
       is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
       is_draft: ${{ steps.meta.outputs.is_draft }}
     steps:
+      - name: Checkout repository (version matrix)
+        uses: actions/checkout@v6
+
       - name: Compute build tag and reversible SemVer
         id: meta
         env:
@@ -81,11 +85,19 @@ jobs:
           const buildDate = `${m[1]}-${m[2]}-${m[3]}`;
           const buildHash = crypto.createHash('md5').update(tag, 'utf8').digest('hex');
 
+          let supportedServers = [tag];
+          const defaultToml = 'src/server/config/default.toml';
+          if (fs.existsSync(defaultToml)) {
+            const sm = fs.readFileSync(defaultToml, 'utf8').match(/^\s*server_version\s*=\s*"([^"]+)"/m);
+            if (sm && sm[1]) supportedServers = [sm[1]];
+          }
+
           const lines = [
             `version_tag=${tag}`,
             `semver=${semver}`,
             `build_date=${buildDate}`,
             `build_hash=${buildHash}`,
+            `supported_server_versions=${supportedServers.join(',')}`,
             `is_prerelease=${process.env.INPUT_PRERELEASE === 'true' ? 'true' : 'false'}`,
             `is_draft=${process.env.INPUT_DRAFT === 'true' ? 'true' : 'false'}`,
           ];
@@ -343,6 +355,7 @@ jobs:
           REPO: ${{ github.repository }}
           VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
           SEMVER: ${{ needs.prepare.outputs.semver }}
+          SUPPORTED_SERVER_VERSIONS: ${{ needs.prepare.outputs.supported_server_versions }}
         run: |
           node <<'EOF'
           const fs = require('node:fs');
@@ -373,10 +386,16 @@ jobs:
             throw new Error('No platform metadata found to generate latest.json');
           }
 
+          const supportedServerVersions = (process.env.SUPPORTED_SERVER_VERSIONS || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+
           const latest = {
             version: process.env.SEMVER,
             notes: `Stannum SSLVPN ${tag}`,
             pub_date: new Date().toISOString(),
+            supported_server_versions: supportedServerVersions,
             platforms,
           };
           fs.writeFileSync(path.join(outDir, 'latest.json'), `${JSON.stringify(latest, null, 2)}\n`, 'utf8');

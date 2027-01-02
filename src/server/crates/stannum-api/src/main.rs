@@ -14,6 +14,7 @@ async fn main() {
     let mut config_dir: Option<PathBuf> = None;
     let mut config_file: Option<PathBuf> = None;
     let mut listen_override: Option<String> = None;
+    let mut dns_override: Option<Vec<String>> = None;
     let mut tun_override: Option<bool> = None;
     let mut strict_init_override: Option<bool> = None;
     let mut skip_init_check = false;
@@ -36,6 +37,33 @@ async fn main() {
             }
             "--listen" if i + 1 < args.len() => {
                 listen_override = Some(args[i + 1].clone());
+                i += 2;
+            }
+            "--dns" if i + 1 < args.len() => {
+                let mut parsed = Vec::new();
+                for part in args[i + 1].split(',') {
+                    let trimmed = part.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    let ip: std::net::IpAddr = match trimmed.parse() {
+                        Ok(addr) => addr,
+                        Err(_) => {
+                            eprintln!("Invalid --dns IP address: {trimmed}");
+                            std::process::exit(1);
+                        }
+                    };
+                    if ip.is_unspecified() {
+                        eprintln!("Invalid unspecified --dns IP address: {trimmed}");
+                        std::process::exit(1);
+                    }
+                    parsed.push(ip.to_string());
+                }
+                if parsed.is_empty() || parsed.len() > 4 {
+                    eprintln!("--dns requires between 1 and 4 valid IP addresses");
+                    std::process::exit(1);
+                }
+                dns_override = Some(parsed);
                 i += 2;
             }
             "--tun" => {
@@ -105,6 +133,10 @@ async fn main() {
     if let Some(listen) = listen_override {
         cfg.listen_addr = listen.parse().expect("invalid --listen socket address");
     }
+    let has_dns_override = dns_override.is_some();
+    if let Some(dns) = dns_override {
+        cfg.dns_servers = dns;
+    }
     if let Some(tun) = tun_override {
         cfg.tun_enabled = tun;
     }
@@ -147,7 +179,13 @@ async fn main() {
         None
     };
 
-    let gateway = match RunningApiGateway::start_with_report(cfg, preflight_report).await {
+    let gateway = match RunningApiGateway::start_with_options(
+        cfg,
+        preflight_report,
+        has_dns_override,
+    )
+    .await
+    {
         Ok(g) => g,
         Err(err) => {
             eprintln!("Failed to start stannum-api gateway: {err}");
@@ -155,15 +193,25 @@ async fn main() {
         }
     };
 
+    let active_dns = gateway.current_dns_servers().join(", ");
     println!("============================================================");
-    println!("Stannum SSLVPN Unified API + STP-1 Gateway running");
+    println!("Stannum SSLVPN Unified API + STP/WG Gateway running");
     println!("  Unified Port (QUIC + TLS 1.3 API/TCP): {}", gateway.local_addr);
+    println!("  Client Pushed DNS:                     {active_dns}");
     println!("  Discovery Probe (TLS 1.3):             https://{}/api/hi", gateway.local_addr);
     println!("  REST API Base (TLS 1.3):               https://{}/api/v1", gateway.local_addr);
     if let Some(plain) = gateway.plain_api_addr {
         println!("  Local HTTP API Listener:               http://{plain}");
     }
     println!("  TLS Cert SHA-256 Pin:                  {}", gateway.cert_sha256_hex);
+    println!("  TLS SPKI SHA-256 Pin:                  {}", gateway.spki_sha256_hex);
+    println!(
+        "  Verify Fingerprint (Short):            {}",
+        stannum_protocol::format_short_fingerprint(&gateway.spki_sha256_hex)
+    );
+    if let Some(ca_path) = &gateway.ca_pem_path {
+        println!("  Private Root CA PEM:                   {}", ca_path.display());
+    }
     if let Some(report) = &gateway.init_report {
         println!(
             "  Preflight Init Check:                  {} ({}, warnings={}, errors={})",
@@ -173,11 +221,26 @@ async fn main() {
             report.error_count()
         );
     }
-    println!("  Default Accounts:                      HuMoLix / admin / vip / demo (pwd: 123456)");
+    println!(
+        "  Database (SQLite):                     {}",
+        gateway.state.db.db_path_display()
+    );
+    if let Some(notice) = gateway.state.db.bootstrap_notice() {
+        println!("  ------------------------------------------------------------");
+        println!(
+            "  Initial Super-Admin Bootstrapped:      {}",
+            notice.username
+        );
+        if let Some(ref pwd) = notice.generated_password {
+            println!("  One-Time Generated Password:           {pwd}");
+            println!("  Please sign in and change this password immediately.");
+        }
+        println!("  ------------------------------------------------------------");
+    }
     println!("  Press Ctrl+C to stop.");
     println!("============================================================");
 
     let _ = tokio::signal::ctrl_c().await;
-    info!("shutdown signal received, draining API and STP-1 tunnel...");
+    info!("shutdown signal received, draining API and STP/WG tunnel...");
     gateway.shutdown().await;
 }

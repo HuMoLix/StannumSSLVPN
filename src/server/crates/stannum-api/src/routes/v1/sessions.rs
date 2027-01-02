@@ -5,7 +5,7 @@ use stannum_domain::TokenClaims;
 
 use crate::dto::session::SessionRecord;
 use crate::error::ApiResult;
-use crate::response::ApiResponse;
+use crate::response::{self, ApiResponse};
 use crate::state::ApiState;
 
 pub fn router() -> Router<ApiState> {
@@ -17,5 +17,5 @@ async fn list_my_sessions(
     Extension(claims): Extension<TokenClaims>,
 ) -> ApiResult<Json<ApiResponse<Vec<SessionRecord>>>> {
     let list = state.services.sessions.list_user_sessions(&claims.sub).await?;
-    Ok(ApiResponse::ok(list))
+    Ok(response::ok(list))
 }
