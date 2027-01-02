@@ -13,10 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -33,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -149,7 +146,7 @@ fun AboutTab(
                             style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
                         )
                         DesktopIconButton(
-                            icon = Icons.Outlined.ContentCopy,
+                            painter = painterResource(R.drawable.ic_sn_copy),
                             contentDescription = stringResource(R.string.common_copy),
                             size = 26.dp,
                             iconSize = 14.dp,
@@ -188,7 +185,7 @@ fun AboutTab(
             GroupSectionLabel(stringResource(R.string.about_group_diag))
             StannumCard(cornerRadius = 20.dp) {
                 DesktopSwitchSettingRow(
-                    icon = Icons.Outlined.BugReport,
+                    painter = painterResource(R.drawable.ic_sn_debug_log),
                     tone = IconTileTone.SLATE,
                     title = stringResource(R.string.about_debug_mode),
                     checked = snapshot.debugMode,
@@ -208,7 +205,7 @@ fun AboutTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconTile(Icons.Outlined.Download, IconTileTone.BLUE)
+                        IconTile(painterResource(R.drawable.ic_sn_export), IconTileTone.BLUE)
                         Text(
                             text = stringResource(R.string.action_export_logs),
                             color = c.textPrimary,
@@ -258,7 +255,7 @@ fun AboutTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconTile(Icons.Outlined.Devices, IconTileTone.RED)
+                        IconTile(painterResource(R.drawable.ic_sn_device), IconTileTone.RED)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = stringResource(R.string.about_device_binding),

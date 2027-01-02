@@ -42,7 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,7 +88,7 @@ fun SettingsTab(
             GroupSectionLabel(stringResource(R.string.settings_group_general))
             StannumCard(cornerRadius = 20.dp) {
                 DesktopSwitchSettingRow(
-                    icon = Icons.Outlined.Sync,
+                    painter = painterResource(R.drawable.ic_sn_reconnect),
                     tone = IconTileTone.GREEN,
                     title = stringResource(R.string.setting_auto_reconnect),
                     checked = snapshot.autoReconnect,
@@ -104,7 +105,7 @@ fun SettingsTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconTile(Icons.Outlined.DarkMode, IconTileTone.INDIGO)
+                        IconTile(painterResource(R.drawable.ic_sn_moon), IconTileTone.INDIGO)
                         Text(
                             text = stringResource(R.string.settings_theme),
                             color = c.textPrimary,
@@ -137,7 +138,7 @@ fun SettingsTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconTile(Icons.Outlined.Language, IconTileTone.BLUE)
+                        IconTile(painterResource(R.drawable.ic_sn_language), IconTileTone.BLUE)
                         Text(
                             text = stringResource(R.string.settings_language),
                             color = c.textPrimary,
@@ -163,10 +164,10 @@ fun SettingsTab(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Icon(
-                            imageVector = Icons.Outlined.ChevronRight,
+                            painter = painterResource(R.drawable.ic_sn_chevron_right),
                             contentDescription = null,
                             tint = c.textTertiary,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                     }
                 }
@@ -189,7 +190,7 @@ fun SettingsTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconTile(Icons.Outlined.Layers, IconTileTone.SLATE)
+                        IconTile(painterResource(R.drawable.ic_sn_layers), IconTileTone.SLATE)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = stringResource(R.string.label_engine),
@@ -233,7 +234,7 @@ fun SettingsTab(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            IconTile(Icons.Outlined.AltRoute, IconTileTone.INDIGO)
+                            IconTile(painterResource(R.drawable.ic_sn_split_route), IconTileTone.INDIGO)
                             Text(
                                 text = stringResource(R.string.label_tunnel_mode),
                                 color = c.textPrimary,
@@ -265,7 +266,7 @@ fun SettingsTab(
                 }
                 InsetDivider(hasIconTile = true)
                 DesktopSwitchSettingRow(
-                    icon = Icons.Outlined.Bolt,
+                    painter = painterResource(R.drawable.ic_sn_bolt),
                     tone = IconTileTone.AMBER,
                     title = stringResource(R.string.setting_mtu_opt),
                     checked = snapshot.mtuOptimize,
@@ -273,7 +274,7 @@ fun SettingsTab(
                 )
                 InsetDivider(hasIconTile = true)
                 DesktopSwitchSettingRow(
-                    icon = Icons.Outlined.VerifiedUser,
+                    painter = painterResource(R.drawable.ic_sn_nav_connection),
                     tone = IconTileTone.BLUE,
                     title = stringResource(R.string.setting_tls_verify),
                     subtitle = stringResource(R.string.setting_tls_verify_desc),
@@ -336,7 +337,7 @@ fun SettingsTab(
 
 @Composable
 internal fun DesktopSwitchSettingRow(
-    icon: ImageVector,
+    painter: Painter,
     tone: IconTileTone,
     title: String,
     checked: Boolean,
@@ -357,7 +358,7 @@ internal fun DesktopSwitchSettingRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            IconTile(icon, tone)
+            IconTile(painter, tone)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,

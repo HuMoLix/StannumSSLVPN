@@ -22,11 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,7 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,7 +64,7 @@ import uniffi.stannum_android_ffi.MobileSnapshot
 private data class GoogleNavTab(
     val index: Int,
     val labelRes: Int,
-    val icon: ImageVector,
+    val iconRes: Int,
 )
 
 @Composable
@@ -109,10 +104,10 @@ fun HomeScreen(
 
     val tabs = remember {
         listOf(
-            GoogleNavTab(0, R.string.tab_connection, Icons.Outlined.VerifiedUser),
-            GoogleNavTab(1, R.string.tab_profile, Icons.Outlined.Person),
-            GoogleNavTab(2, R.string.tab_settings, Icons.Outlined.Tune),
-            GoogleNavTab(3, R.string.tab_about, Icons.Outlined.Info),
+            GoogleNavTab(0, R.string.tab_connection, R.drawable.ic_sn_nav_connection),
+            GoogleNavTab(1, R.string.tab_profile, R.drawable.ic_sn_nav_profile),
+            GoogleNavTab(2, R.string.tab_settings, R.drawable.ic_sn_nav_settings),
+            GoogleNavTab(3, R.string.tab_about, R.drawable.ic_sn_nav_about),
         )
     }
 
@@ -148,61 +143,33 @@ fun HomeScreen(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            // Google Account-style Avatar with live status dot (Admin entry lives inside Profile tab)
+            val avatarInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .tactilePress(avatarInteraction)
+                    .clickable(
+                        interactionSource = avatarInteraction,
+                        indication = null,
+                    ) { selectedTab = 1 },
             ) {
-                if (isAdmin) {
-                    val adminInteraction = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .tactilePress(adminInteraction)
-                            .clip(CircleShape)
-                            .background(c.brandSoft)
-                            .clickable(
-                                interactionSource = adminInteraction,
-                                indication = null,
-                            ) { adminOpen = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.GridView,
-                            contentDescription = stringResource(R.string.admin_title),
-                            tint = c.brand,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-
-                // Google Account-style Avatar with live status dot
-                val avatarInteraction = remember { MutableInteractionSource() }
+                UserAvatarView(
+                    bitmap = avatarBitmap,
+                    sizeDp = 36.dp,
+                    iconSizeDp = 19.dp,
+                    modifier = Modifier.align(Alignment.Center),
+                )
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .tactilePress(avatarInteraction)
-                        .clickable(
-                            interactionSource = avatarInteraction,
-                            indication = null,
-                        ) { selectedTab = 1 },
-                ) {
-                    UserAvatarView(
-                        bitmap = avatarBitmap,
-                        sizeDp = 36.dp,
-                        iconSizeDp = 19.dp,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .align(Alignment.BottomEnd)
-                            .clip(CircleShape)
-                            .background(c.canvas)
-                            .padding(1.5.dp)
-                            .clip(CircleShape)
-                            .background(statusDotColor),
-                    )
-                }
+                        .size(12.dp)
+                        .align(Alignment.BottomEnd)
+                        .clip(CircleShape)
+                        .background(c.canvas)
+                        .padding(1.5.dp)
+                        .clip(CircleShape)
+                        .background(statusDotColor),
+                )
             }
         }
 
@@ -290,7 +257,7 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = tab.icon,
+                                painter = painterResource(tab.iconRes),
                                 contentDescription = stringResource(tab.labelRes),
                                 tint = if (active) c.brand else c.textTertiary,
                                 modifier = Modifier.size(20.dp),

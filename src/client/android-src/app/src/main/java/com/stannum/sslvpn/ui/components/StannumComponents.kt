@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -235,6 +236,30 @@ fun IconTile(
             contentDescription = null,
             tint = fg,
             modifier = Modifier.size(15.dp),
+        )
+    }
+}
+
+@Composable
+fun IconTile(
+    painter: Painter,
+    tone: IconTileTone,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalStannumColors.current
+    val (bg, fg) = c.tileColors(tone)
+    Box(
+        modifier = modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painter,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(16.dp),
         )
     }
 }
@@ -990,6 +1015,51 @@ fun DesktopIconButton(
     ) {
         Icon(
             imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+@Composable
+fun DesktopIconButton(
+    painter: Painter,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalStannumColors.current.textTertiary,
+    hoverTone: IconHoverTone = IconHoverTone.DEFAULT,
+    enabled: Boolean = true,
+    size: Dp = 28.dp,
+    iconSize: Dp = 15.dp,
+) {
+    val c = LocalStannumColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bg = when {
+        !pressed -> Color.Transparent
+        hoverTone == IconHoverTone.WARNING -> c.warningBg
+        hoverTone == IconHoverTone.DANGER -> c.dangerBg
+        hoverTone == IconHoverTone.SUCCESS -> c.successBg
+        else -> c.navHoverBg
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painter,
             contentDescription = contentDescription,
             tint = tint,
             modifier = Modifier.size(iconSize),

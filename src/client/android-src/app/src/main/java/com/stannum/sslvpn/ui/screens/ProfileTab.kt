@@ -15,12 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -52,6 +50,7 @@ import com.stannum.sslvpn.ui.components.DesktopLinkButton
 import com.stannum.sslvpn.ui.components.DesktopPrimaryButton
 import com.stannum.sslvpn.ui.components.DesktopSecondaryButton
 import com.stannum.sslvpn.ui.components.GroupSectionLabel
+import com.stannum.sslvpn.ui.components.IconTile
 import com.stannum.sslvpn.ui.components.InsetDivider
 import com.stannum.sslvpn.ui.components.RoleCornerBadge
 import com.stannum.sslvpn.ui.components.StannumCard
@@ -61,6 +60,7 @@ import com.stannum.sslvpn.ui.components.StannumTextField
 import com.stannum.sslvpn.ui.components.TabularMonoText
 import com.stannum.sslvpn.ui.components.ToastTone
 import com.stannum.sslvpn.ui.components.UserAvatarView
+import com.stannum.sslvpn.ui.theme.IconTileTone
 import com.stannum.sslvpn.ui.theme.LocalStannumColors
 import kotlinx.coroutines.launch
 import uniffi.stannum_android_ffi.MobileSnapshot
@@ -175,10 +175,10 @@ fun ProfileTab(
                     )
                     if (snapshot.daysRemaining > INFINITE_DURATION_DAYS) {
                         Icon(
-                            imageVector = Icons.Rounded.AllInclusive,
+                            painter = painterResource(R.drawable.ic_sn_infinity),
                             contentDescription = stringResource(R.string.common_unlimited),
                             tint = c.textPrimary,
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(21.dp),
                         )
                     } else {
                         Row(
@@ -216,10 +216,10 @@ fun ProfileTab(
                     )
                     if (snapshot.speedLimitMbs == null) {
                         Icon(
-                            imageVector = Icons.Rounded.AllInclusive,
+                            painter = painterResource(R.drawable.ic_sn_infinity),
                             contentDescription = stringResource(R.string.common_unlimited),
                             tint = c.textPrimary,
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(21.dp),
                         )
                     } else {
                         TabularMonoText(
@@ -270,7 +270,7 @@ fun ProfileTab(
                                 onClick = { showKey = !showKey },
                             )
                             DesktopIconButton(
-                                icon = Icons.Outlined.ContentCopy,
+                                painter = painterResource(R.drawable.ic_sn_copy),
                                 contentDescription = stringResource(R.string.common_copy),
                                 size = 26.dp,
                                 iconSize = 14.dp,
@@ -290,6 +290,43 @@ fun ProfileTab(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // Dedicated Admin Console Card (moved here exclusively for mobile admins)
+        if (onOpenAdmin != null) {
+            StannumCard(cornerRadius = 20.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clickable { onOpenAdmin() }
+                        .padding(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        IconTile(
+                            painter = painterResource(R.drawable.ic_sn_admin_grid),
+                            tone = IconTileTone.INDIGO,
+                        )
+                        Text(
+                            text = stringResource(R.string.admin_title),
+                            color = c.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sn_chevron_right),
+                        contentDescription = null,
+                        tint = c.textTertiary,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
         }
@@ -317,40 +354,6 @@ fun ProfileTab(
                         compact = true,
                         onClick = { changePwdOpen = true },
                     )
-                }
-                if (onOpenAdmin != null) {
-                    InsetDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .clickable { onOpenAdmin() }
-                            .padding(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.GridView,
-                                contentDescription = null,
-                                tint = c.brand,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.admin_title),
-                                color = c.textPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        DesktopLinkButton(
-                            text = stringResource(R.string.admin_title),
-                            onClick = onOpenAdmin,
-                        )
-                    }
                 }
             }
         }
