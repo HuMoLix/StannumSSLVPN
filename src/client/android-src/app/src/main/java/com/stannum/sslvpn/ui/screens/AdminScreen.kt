@@ -804,54 +804,54 @@ private fun AdminUsersPane(
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                                itemVerticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val metaStyle = TextStyle(fontSize = 11.5.sp)
+                                val centerMod = Modifier.align(Alignment.CenterVertically)
                                 if (u.online && u.virtualIp.isNotBlank()) {
-                                    TabularMonoText("${u.virtualIp} ·", color = c.textTertiary, style = metaStyle)
+                                    TabularMonoText("${u.virtualIp} ·", color = c.textTertiary, style = metaStyle, modifier = centerMod)
                                 }
                                 if (u.daysRemaining > INF_DAYS) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_sn_infinity),
                                         contentDescription = stringResource(R.string.common_unlimited),
                                         tint = c.textTertiary,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = centerMod.size(14.dp),
                                     )
                                 } else {
-                                    TabularMonoText("${u.daysRemaining}d", color = c.textTertiary, style = metaStyle)
+                                    TabularMonoText("${u.daysRemaining}d", color = c.textTertiary, style = metaStyle, modifier = centerMod)
                                 }
-                                TabularMonoText("·", color = c.textTertiary, style = metaStyle)
+                                TabularMonoText("·", color = c.textTertiary, style = metaStyle, modifier = centerMod)
                                 if (u.remainingBytes > INF_BYTES) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_sn_infinity),
                                         contentDescription = stringResource(R.string.common_unlimited),
                                         tint = c.textTertiary,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = centerMod.size(14.dp),
                                     )
                                 } else {
-                                    TabularMonoText(formatSignedBytes(u.remainingBytes), color = c.textTertiary, style = metaStyle)
+                                    TabularMonoText(formatSignedBytes(u.remainingBytes), color = c.textTertiary, style = metaStyle, modifier = centerMod)
                                 }
-                                TabularMonoText("·", color = c.textTertiary, style = metaStyle)
+                                TabularMonoText("·", color = c.textTertiary, style = metaStyle, modifier = centerMod)
                                 if (u.speedLimitMbs == null) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_sn_infinity),
                                         contentDescription = stringResource(R.string.common_unlimited),
                                         tint = c.textTertiary,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = centerMod.size(14.dp),
                                     )
                                 } else {
-                                    TabularMonoText("${u.speedLimitMbs}MB/s", color = c.textTertiary, style = metaStyle)
+                                    TabularMonoText("${u.speedLimitMbs}MB/s", color = c.textTertiary, style = metaStyle, modifier = centerMod)
                                 }
-                                TabularMonoText("· ${u.boundDeviceCount}/", color = c.textTertiary, style = metaStyle)
+                                TabularMonoText("· ${u.boundDeviceCount}/", color = c.textTertiary, style = metaStyle, modifier = centerMod)
                                 if (u.maxDeviceCount == 0u) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_sn_infinity),
                                         contentDescription = stringResource(R.string.common_unlimited),
                                         tint = c.textTertiary,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = centerMod.size(14.dp),
                                     )
                                 } else {
-                                    TabularMonoText(u.maxDeviceCount.toString(), color = c.textTertiary, style = metaStyle)
+                                    TabularMonoText(u.maxDeviceCount.toString(), color = c.textTertiary, style = metaStyle, modifier = centerMod)
                                 }
                             }
                         }
