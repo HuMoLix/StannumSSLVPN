@@ -3,7 +3,6 @@ package com.stannum.sslvpn.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,9 +13,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import com.stannum.sslvpn.R
 import com.stannum.sslvpn.data.StageNotice
 import com.stannum.sslvpn.data.StannumRepository
-import com.stannum.sslvpn.ui.components.DesktopIconButton
 import com.stannum.sslvpn.ui.components.InsetDivider
 import com.stannum.sslvpn.ui.components.StannumCard
 import com.stannum.sslvpn.ui.components.StannumMetaPill
@@ -125,7 +125,7 @@ fun ConnectionTab(
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = tween(
-            durationMillis = if (reduced) 0 else 520,
+            durationMillis = if (reduced) 0 else 560,
             easing = RingEase,
         ),
         label = "connectRingProgress",
@@ -152,26 +152,9 @@ fun ConnectionTab(
         ),
         label = "connectRingGlowAlpha",
     )
-    val loadingSheenAlpha by animateFloatAsState(
-        targetValue = if (isConnectingVisual) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = if (reduced) 0 else 240,
-            easing = MotionTokens.EaseOutStrong,
-        ),
-        label = "loadingSheenAlpha",
-    )
 
-    // Single unbroken infinite transition (NEVER recreated across the 5 connect stages)
+    // Single unbroken infinite transition for subtle connected halo breathing
     val infiniteTransition = rememberInfiniteTransition(label = "connectOrbInfinite")
-    val orbitAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "orbitAngle",
-    )
     val haloScale by infiniteTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.07f,
@@ -262,31 +245,12 @@ fun ConnectionTab(
                         style = Stroke(width = strokePx, cap = StrokeCap.Round),
                     )
 
-                    // 3. Determinate smooth blue progress arc → morphs green at 100%
+                    // 3. Single determinate smooth blue progress arc → morphs green at 100%
                     if (animatedProgress > 0.005f) {
                         drawArc(
                             color = ringColor,
                             startAngle = -90f,
                             sweepAngle = 360f * animatedProgress,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                        )
-                    }
-
-                    // 4. Continuous orbiting loading sheen (unbroken across all 5 steps)
-                    if (loadingSheenAlpha > 0.01f) {
-                        val sweep = if (stepIndex == 0) 108f else 72f
-                        val sheenColor = if (stepIndex == 0) {
-                            c.brand.copy(alpha = loadingSheenAlpha)
-                        } else {
-                            c.brand.copy(alpha = 0.42f * loadingSheenAlpha)
-                        }
-                        drawArc(
-                            color = sheenColor,
-                            startAngle = if (reduced) -90f else orbitAngle,
-                            sweepAngle = sweep,
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,
@@ -606,23 +570,12 @@ private fun RemainingQuotaValue(
 ) {
     val c = LocalStannumColors.current
     if (isInfinite) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_sn_infinity),
-                contentDescription = stringResource(R.string.common_unlimited),
-                tint = c.textPrimary,
-                modifier = Modifier.size(22.dp),
-            )
-            Text(
-                text = stringResource(R.string.common_unlimited),
-                color = c.textSecondary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+        Icon(
+            painter = painterResource(R.drawable.ic_sn_infinity),
+            contentDescription = stringResource(R.string.common_unlimited),
+            tint = c.textPrimary,
+            modifier = Modifier.size(24.dp),
+        )
     } else {
         val parts = formatSignedParts(remainingBytes)
         Row(verticalAlignment = Alignment.Bottom) {
@@ -725,6 +678,7 @@ private fun MetricDirRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun InfoKvCopyRow(
     label: String,
@@ -734,36 +688,31 @@ private fun InfoKvCopyRow(
     onCopy: () -> Unit,
 ) {
     val c = LocalStannumColors.current
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(42.dp)
-            .padding(start = 16.dp, end = if (canCopy) 8.dp else 16.dp),
+            .combinedClickable(
+                enabled = canCopy,
+                onClick = {},
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onCopy()
+                },
+            )
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = label, color = c.textSecondary, fontSize = 13.sp)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            TabularMonoText(
-                text = value,
-                color = if (muted) c.textTertiary else c.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-            )
-            if (canCopy) {
-                DesktopIconButton(
-                    painter = painterResource(R.drawable.ic_sn_copy),
-                    contentDescription = stringResource(R.string.common_copy),
-                    size = 26.dp,
-                    iconSize = 14.dp,
-                    onClick = onCopy,
-                )
-            }
-        }
+        TabularMonoText(
+            text = value,
+            color = if (muted) c.textTertiary else c.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        )
     }
 }
 

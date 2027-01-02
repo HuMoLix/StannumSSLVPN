@@ -1,9 +1,11 @@
 package com.stannum.sslvpn.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -31,18 +33,15 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -71,8 +70,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -341,7 +343,7 @@ fun AdminScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun AdminLicensesPane(
     snap: MobileAdminSnapshot,
@@ -351,6 +353,7 @@ private fun AdminLicensesPane(
 ) {
     val c = LocalStannumColors.current
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
     val copiedToast = stringResource(R.string.toast_copied)
 
@@ -448,7 +451,17 @@ private fun AdminLicensesPane(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(
-                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        clipboard.setText(AnnotatedString(lic.code))
+                                        repository.showToast(copiedToast, ToastTone.SUCCESS)
+                                    },
+                                )
+                                .padding(end = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Row(
@@ -483,15 +496,23 @@ private fun AdminLicensesPane(
                                 modifier = Modifier.padding(start = 22.dp),
                             ) {
                                 if (lic.unlimitedDuration) {
-                                    Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(13.dp))
-                                    TabularMonoText("9999y", color = c.textTertiary, style = TextStyle(fontSize = 11.5.sp))
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sn_infinity),
+                                        contentDescription = stringResource(R.string.common_unlimited),
+                                        tint = c.textTertiary,
+                                        modifier = Modifier.size(15.dp),
+                                    )
                                 } else {
                                     TabularMonoText("${lic.durationDays}d", color = c.textTertiary, style = TextStyle(fontSize = 11.5.sp))
                                 }
                                 Text("·", color = c.textTertiary, fontSize = 11.5.sp)
                                 if (lic.unlimitedTraffic) {
-                                    Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(13.dp))
-                                    TabularMonoText("9999 TB", color = c.textTertiary, style = TextStyle(fontSize = 11.5.sp))
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sn_infinity),
+                                        contentDescription = stringResource(R.string.common_unlimited),
+                                        tint = c.textTertiary,
+                                        modifier = Modifier.size(15.dp),
+                                    )
                                 } else {
                                     TabularMonoText("${lic.quotaGb} GB", color = c.textTertiary, style = TextStyle(fontSize = 11.5.sp))
                                 }
@@ -501,14 +522,6 @@ private fun AdminLicensesPane(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            DesktopIconButton(
-                                icon = Icons.Outlined.ContentCopy,
-                                contentDescription = stringResource(R.string.common_copy),
-                                onClick = {
-                                    clipboard.setText(AnnotatedString(lic.code))
-                                    repository.showToast(copiedToast, ToastTone.SUCCESS)
-                                },
-                            )
                             if (lic.status == MobileAdminLicenseStatus.UNUSED) {
                                 DesktopIconButton(
                                     icon = Icons.Outlined.Block,
@@ -668,11 +681,17 @@ private fun ReadonlyUnlimitedPill(label: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(15.dp))
+        Icon(
+            painter = painterResource(R.drawable.ic_sn_infinity),
+            contentDescription = stringResource(R.string.common_unlimited),
+            tint = c.textSecondary,
+            modifier = Modifier.size(17.dp),
+        )
         TabularMonoText(label, color = c.textSecondary, style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium))
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminUsersPane(
     snap: MobileAdminSnapshot,
@@ -782,21 +801,59 @@ private fun AdminUsersPane(
                                 )
                                 RoleTagPill(u.role)
                             }
-                            TabularMonoText(
-                                text = buildString {
-                                    if (u.online && u.virtualIp.isNotBlank()) append("${u.virtualIp} · ")
-                                    append(if (u.daysRemaining > INF_DAYS) "∞" else "${u.daysRemaining}d")
-                                    append(" · ")
-                                    append(if (u.remainingBytes > INF_BYTES) "∞" else formatSignedBytes(u.remainingBytes))
-                                    append(" · ")
-                                    append(if (u.speedLimitMbs == null) "∞" else "${u.speedLimitMbs}MB/s")
-                                    append(" · ${u.boundDeviceCount}/${if (u.maxDeviceCount == 0u) "∞" else u.maxDeviceCount}")
-                                },
-                                color = c.textTertiary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = TextStyle(fontSize = 11.5.sp),
-                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val metaStyle = TextStyle(fontSize = 11.5.sp)
+                                if (u.online && u.virtualIp.isNotBlank()) {
+                                    TabularMonoText("${u.virtualIp} ·", color = c.textTertiary, style = metaStyle)
+                                }
+                                if (u.daysRemaining > INF_DAYS) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sn_infinity),
+                                        contentDescription = stringResource(R.string.common_unlimited),
+                                        tint = c.textTertiary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                } else {
+                                    TabularMonoText("${u.daysRemaining}d", color = c.textTertiary, style = metaStyle)
+                                }
+                                TabularMonoText("·", color = c.textTertiary, style = metaStyle)
+                                if (u.remainingBytes > INF_BYTES) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sn_infinity),
+                                        contentDescription = stringResource(R.string.common_unlimited),
+                                        tint = c.textTertiary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                } else {
+                                    TabularMonoText(formatSignedBytes(u.remainingBytes), color = c.textTertiary, style = metaStyle)
+                                }
+                                TabularMonoText("·", color = c.textTertiary, style = metaStyle)
+                                if (u.speedLimitMbs == null) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sn_infinity),
+                                        contentDescription = stringResource(R.string.common_unlimited),
+                                        tint = c.textTertiary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                } else {
+                                    TabularMonoText("${u.speedLimitMbs}MB/s", color = c.textTertiary, style = metaStyle)
+                                }
+                                TabularMonoText("· ${u.boundDeviceCount}/", color = c.textTertiary, style = metaStyle)
+                                if (u.maxDeviceCount == 0u) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sn_infinity),
+                                        contentDescription = stringResource(R.string.common_unlimited),
+                                        tint = c.textTertiary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                } else {
+                                    TabularMonoText(u.maxDeviceCount.toString(), color = c.textTertiary, style = metaStyle)
+                                }
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             DesktopIconButton(
@@ -816,7 +873,7 @@ private fun AdminUsersPane(
                             }
                             if (u.online && (isSuper || u.role != "超级管理员")) {
                                 DesktopIconButton(
-                                    icon = Icons.Outlined.PowerSettingsNew,
+                                    painter = painterResource(R.drawable.ic_sn_power),
                                     contentDescription = null,
                                     tint = c.warning,
                                     hoverTone = IconHoverTone.WARNING,
@@ -1157,7 +1214,7 @@ private fun ResetActionRow(label: String, enabled: Boolean, onReset: () -> Unit)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun AdminSystemPane(
     snap: MobileAdminSnapshot,
@@ -1172,6 +1229,7 @@ private fun AdminSystemPane(
 ) {
     val c = LocalStannumColors.current
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
     val copiedToast = stringResource(R.string.toast_copied)
     var dnsOpen by remember { mutableStateOf(false) }
@@ -1238,24 +1296,27 @@ private fun AdminSystemPane(
         // System Info Card (.conn-info-card)
         StannumCard {
             Row(
-                modifier = Modifier.fillMaxWidth().height(44.dp).padding(start = 18.dp, end = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.label_server), color = c.textSecondary, fontSize = 13.sp)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TabularMonoText(sys.gatewayHost, color = c.textPrimary, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                    DesktopIconButton(
-                        icon = Icons.Outlined.ContentCopy,
-                        contentDescription = stringResource(R.string.common_copy),
-                        size = 26.dp,
-                        iconSize = 14.dp,
-                        onClick = {
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             clipboard.setText(AnnotatedString(sys.gatewayHost))
                             repository.showToast(copiedToast, ToastTone.SUCCESS)
                         },
                     )
-                }
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.label_server), color = c.textSecondary, fontSize = 13.sp)
+                TabularMonoText(
+                    sys.gatewayHost,
+                    color = c.textPrimary,
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                )
             }
             InsetDivider()
             AdminKvRow(stringResource(R.string.label_protocol), sys.protocol)

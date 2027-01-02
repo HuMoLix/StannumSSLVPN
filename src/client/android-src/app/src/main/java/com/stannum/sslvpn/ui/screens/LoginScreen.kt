@@ -6,9 +6,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,15 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -59,8 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -195,7 +192,7 @@ fun LoginScreen(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Language,
+                            painter = painterResource(R.drawable.ic_sn_language),
                             contentDescription = null,
                             tint = c.textTertiary,
                             modifier = Modifier.size(15.dp),
@@ -342,7 +339,7 @@ fun LoginScreen(
                                 placeholder = stringResource(R.string.field_server),
                                 enabled = !busy,
                                 isError = invalidField == "server",
-                                leadingIcon = Icons.Outlined.Public,
+                                leadingPainter = painterResource(R.drawable.ic_sn_globe),
                                 trailingContent = if (snapshot.serverHistory.isNotEmpty()) {
                                     {
                                         DesktopIconButton(
@@ -416,7 +413,7 @@ fun LoginScreen(
                             placeholder = stringResource(R.string.field_account),
                             enabled = !busy,
                             isError = invalidField == "account",
-                            leadingIcon = Icons.Outlined.Person,
+                            leadingPainter = painterResource(R.drawable.ic_sn_role_person),
                             trailingContent = if (account.isNotEmpty() && !busy) {
                                 {
                                     DesktopIconButton(
@@ -442,14 +439,16 @@ fun LoginScreen(
                             placeholder = stringResource(R.string.field_password),
                             enabled = !busy,
                             isError = invalidField == "password",
-                            leadingIcon = Icons.Outlined.Lock,
+                            leadingPainter = painterResource(R.drawable.ic_sn_lock),
                             visualTransformation = if (passwordVisible) VisualTransformation.None
                             else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             trailingContent = {
                                 DesktopIconButton(
-                                    icon = if (passwordVisible) Icons.Outlined.VisibilityOff
-                                    else Icons.Outlined.Visibility,
+                                    painter = painterResource(
+                                        if (passwordVisible) R.drawable.ic_sn_eye_off
+                                        else R.drawable.ic_sn_eye,
+                                    ),
                                     contentDescription = null,
                                     size = 24.dp,
                                     iconSize = 15.dp,
@@ -470,7 +469,7 @@ fun LoginScreen(
                                 enabled = !busy,
                                 isError = invalidField == "activationCode",
                                 mono = true,
-                                leadingIcon = Icons.Outlined.Key,
+                                leadingPainter = painterResource(R.drawable.ic_sn_key),
                             )
                         }
                     }
@@ -816,6 +815,7 @@ fun LoginScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CertTrustDialog(
     challenge: MobileCertChallenge,
@@ -825,6 +825,7 @@ private fun CertTrustDialog(
     onTrust: () -> Unit,
 ) {
     val c = LocalStannumColors.current
+    val haptics = LocalHapticFeedback.current
     StannumDialog(
         title = stringResource(R.string.cert_trust_title),
         dismissible = !busy,
@@ -873,7 +874,16 @@ private fun CertTrustDialog(
                 }
                 InsetDivider()
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClick = {},
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onCopy(challenge.spkiSha256)
+                            },
+                        )
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -883,28 +893,14 @@ private fun CertTrustDialog(
                         fontSize = 11.5.sp,
                         modifier = Modifier.padding(end = 8.dp),
                     )
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TabularMonoText(
-                            text = challenge.spkiSha256,
-                            color = c.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(fontSize = 11.sp),
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        DesktopIconButton(
-                            icon = Icons.Outlined.ContentCopy,
-                            contentDescription = stringResource(R.string.common_copy),
-                            size = 26.dp,
-                            iconSize = 14.dp,
-                            onClick = { onCopy(challenge.spkiSha256) },
-                        )
-                    }
+                    TabularMonoText(
+                        text = challenge.spkiSha256,
+                        color = c.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontSize = 11.sp),
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
             }
         }

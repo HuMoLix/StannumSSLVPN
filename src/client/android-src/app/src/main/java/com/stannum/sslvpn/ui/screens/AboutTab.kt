@@ -2,7 +2,9 @@ package com.stannum.sslvpn.ui.screens
 
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,7 +46,6 @@ import com.stannum.sslvpn.R
 import com.stannum.sslvpn.data.StannumRepository
 import com.stannum.sslvpn.ui.components.DesktopDangerSoftButton
 import com.stannum.sslvpn.ui.components.DesktopDangerSolidButton
-import com.stannum.sslvpn.ui.components.DesktopIconButton
 import com.stannum.sslvpn.ui.components.DesktopPrimaryButton
 import com.stannum.sslvpn.ui.components.DesktopSecondaryButton
 import com.stannum.sslvpn.ui.components.GroupSectionLabel
@@ -60,6 +63,7 @@ import uniffi.stannum_android_ffi.MobileSnapshot
 import uniffi.stannum_android_ffi.MobileUpdateCheck
 import java.io.File
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AboutTab(
     snapshot: MobileSnapshot,
@@ -69,6 +73,7 @@ fun AboutTab(
     val c = LocalStannumColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
     val updateCheck by repository.updateCheck.collectAsState()
@@ -125,7 +130,15 @@ fun AboutTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .padding(start = 18.dp, end = 10.dp),
+                        .combinedClickable(
+                            onClick = {},
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                clipboard.setText(AnnotatedString(snapshot.buildHash))
+                                repository.showToast(copiedToast, ToastTone.SUCCESS)
+                            },
+                        )
+                        .padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -134,28 +147,13 @@ fun AboutTab(
                         color = c.textSecondary,
                         fontSize = 13.sp,
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        TabularMonoText(
-                            text = snapshot.buildHash.take(20),
-                            color = c.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
-                        )
-                        DesktopIconButton(
-                            painter = painterResource(R.drawable.ic_sn_copy),
-                            contentDescription = stringResource(R.string.common_copy),
-                            size = 26.dp,
-                            iconSize = 14.dp,
-                            onClick = {
-                                clipboard.setText(AnnotatedString(snapshot.buildHash))
-                                repository.showToast(copiedToast, ToastTone.SUCCESS)
-                            },
-                        )
-                    }
+                    TabularMonoText(
+                        text = snapshot.buildHash.take(20),
+                        color = c.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                    )
                 }
                 InsetDivider()
                 Row(

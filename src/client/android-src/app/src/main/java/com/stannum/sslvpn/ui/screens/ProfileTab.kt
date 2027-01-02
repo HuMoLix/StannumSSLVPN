@@ -2,7 +2,9 @@ package com.stannum.sslvpn.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,10 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -31,7 +29,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -67,6 +67,7 @@ import uniffi.stannum_android_ffi.MobileSnapshot
 
 private const val INFINITE_DURATION_DAYS = 1000 * 365
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProfileTab(
     snapshot: MobileSnapshot,
@@ -76,6 +77,7 @@ fun ProfileTab(
 ) {
     val c = LocalStannumColors.current
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
     val avatarBitmap by repository.avatarBitmap.collectAsState()
 
@@ -93,8 +95,6 @@ fun ProfileTab(
             scope.launch { repository.saveAvatarFromUri(uri) }
         }
     }
-
-    val maxDevicesText = if (snapshot.maxDeviceCount == 0u) "∞" else snapshot.maxDeviceCount.toString()
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // Account Header Card (no duplicate top title; already shown in HomeScreen top bar)
@@ -132,11 +132,44 @@ fun ProfileTab(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        TabularMonoText(
-                            text = stringResource(R.string.profile_bound_devices, snapshot.boundDeviceCount.toInt(), maxDevicesText),
-                            color = c.textTertiary,
-                            style = TextStyle(fontSize = 12.sp),
-                        )
+                        if (snapshot.maxDeviceCount == 0u) {
+                            val parts = stringResource(
+                                R.string.profile_bound_devices,
+                                snapshot.boundDeviceCount.toInt(),
+                                "__INF__",
+                            ).split("__INF__")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                TabularMonoText(
+                                    text = parts.getOrElse(0) { "" }.trimEnd(),
+                                    color = c.textTertiary,
+                                    style = TextStyle(fontSize = 12.sp),
+                                )
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_sn_infinity),
+                                    contentDescription = stringResource(R.string.common_unlimited),
+                                    tint = c.textTertiary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                TabularMonoText(
+                                    text = parts.getOrElse(1) { "" }.trimStart(),
+                                    color = c.textTertiary,
+                                    style = TextStyle(fontSize = 12.sp),
+                                )
+                            }
+                        } else {
+                            TabularMonoText(
+                                text = stringResource(
+                                    R.string.profile_bound_devices,
+                                    snapshot.boundDeviceCount.toInt(),
+                                    snapshot.maxDeviceCount.toString(),
+                                ),
+                                color = c.textTertiary,
+                                style = TextStyle(fontSize = 12.sp),
+                            )
+                        }
                     }
                 }
                 DesktopSecondaryButton(
@@ -234,6 +267,15 @@ fun ProfileTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
+                        .combinedClickable(
+                            enabled = snapshot.licenseKeyFull.isNotBlank(),
+                            onClick = {},
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                clipboard.setText(AnnotatedString(snapshot.licenseKeyFull))
+                                repository.showToast(copiedToast, ToastTone.SUCCESS)
+                            },
+                        )
                         .padding(start = 18.dp, end = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -263,21 +305,11 @@ fun ProfileTab(
                                 style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                             )
                             DesktopIconButton(
-                                icon = if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                painter = painterResource(if (showKey) R.drawable.ic_sn_eye_off else R.drawable.ic_sn_eye),
                                 contentDescription = null,
                                 size = 26.dp,
                                 iconSize = 15.dp,
                                 onClick = { showKey = !showKey },
-                            )
-                            DesktopIconButton(
-                                painter = painterResource(R.drawable.ic_sn_copy),
-                                contentDescription = stringResource(R.string.common_copy),
-                                size = 26.dp,
-                                iconSize = 14.dp,
-                                onClick = {
-                                    clipboard.setText(AnnotatedString(snapshot.licenseKeyFull))
-                                    repository.showToast(copiedToast, ToastTone.SUCCESS)
-                                },
                             )
                             VerticalDivider(
                                 modifier = Modifier.height(16.dp).padding(horizontal = 6.dp),
@@ -377,10 +409,14 @@ fun ProfileTab(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontSize = 11.sp),
-                modifier = Modifier.clickable {
-                    clipboard.setText(AnnotatedString(snapshot.machineId))
-                    repository.showToast(copiedToast, ToastTone.SUCCESS)
-                },
+                modifier = Modifier.combinedClickable(
+                    onClick = {},
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        clipboard.setText(AnnotatedString(snapshot.machineId))
+                        repository.showToast(copiedToast, ToastTone.SUCCESS)
+                    },
+                ),
             )
         }
     }
@@ -421,10 +457,14 @@ fun ProfileTab(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    clipboard.setText(AnnotatedString(rec.licenseKey))
-                                    repository.showToast(copiedToast, ToastTone.SUCCESS)
-                                }
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        clipboard.setText(AnnotatedString(rec.licenseKey))
+                                        repository.showToast(copiedToast, ToastTone.SUCCESS)
+                                    },
+                                )
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -512,7 +552,7 @@ fun ProfileTab(
                     onValueChange = { newPwd = it; errMsg = "" },
                     placeholder = stringResource(R.string.pwd_new),
                     compact = true,
-                    leadingIcon = Icons.Outlined.Lock,
+                    leadingPainter = painterResource(R.drawable.ic_sn_lock),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
@@ -524,7 +564,7 @@ fun ProfileTab(
                     onValueChange = { confirmPwd = it; errMsg = "" },
                     placeholder = stringResource(R.string.pwd_confirm),
                     compact = true,
-                    leadingIcon = Icons.Outlined.Lock,
+                    leadingPainter = painterResource(R.drawable.ic_sn_lock),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )

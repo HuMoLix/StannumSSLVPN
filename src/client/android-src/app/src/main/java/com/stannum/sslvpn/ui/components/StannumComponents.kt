@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -48,14 +51,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -67,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +90,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -382,12 +383,12 @@ fun RoleCornerBadge(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStannumColors.current
-    val (bg, icon) = when (role) {
-        "超级管理员" -> c.roleSuperBadge to Icons.Rounded.VerifiedUser
-        "管理员" -> c.roleAdminBadge to Icons.Rounded.VerifiedUser
-        "VIP" -> c.roleVipBadge to Icons.Rounded.Diamond
-        "封禁" -> c.roleBannedBadge to Icons.Rounded.Block
-        else -> c.roleUserBadge to Icons.Rounded.Person
+    val (bg, iconRes) = when (role) {
+        "超级管理员" -> c.roleSuperBadge to R.drawable.ic_sn_role_shield
+        "管理员" -> c.roleAdminBadge to R.drawable.ic_sn_role_shield
+        "VIP" -> c.roleVipBadge to R.drawable.ic_sn_role_diamond
+        "封禁" -> c.roleBannedBadge to R.drawable.ic_sn_role_ban
+        else -> c.roleUserBadge to R.drawable.ic_sn_role_person
     }
     Box(
         modifier = modifier
@@ -400,7 +401,7 @@ fun RoleCornerBadge(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = role,
             tint = Color.White,
             modifier = Modifier.size(11.dp),
@@ -448,15 +449,22 @@ fun DesktopSwitch(
 ) {
     val c = LocalStannumColors.current
     val reduced = LocalReducedMotion.current
+    val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val railColor by animateColorAsState(
         targetValue = if (checked) c.brand else c.switchRailOff,
-        animationSpec = tween(if (reduced) 0 else 220, easing = MotionTokens.EaseDrawer),
+        animationSpec = tween(if (reduced) 0 else 240, easing = MotionTokens.EaseDrawer),
         label = "switchRail",
     )
+    val thumbWidth by animateDpAsState(
+        targetValue = if (pressed && enabled && !reduced) 22.dp else 18.dp,
+        animationSpec = if (reduced) snap() else spring(dampingRatio = 0.80f, stiffness = 520f),
+        label = "switchThumbWidth",
+    )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 18.dp else 2.dp,
-        animationSpec = tween(if (reduced) 0 else 240, easing = MotionTokens.EaseDrawer),
+        targetValue = if (checked) (38.dp - 2.dp - thumbWidth) else 2.dp,
+        animationSpec = if (reduced) snap() else spring(dampingRatio = 0.78f, stiffness = 480f),
         label = "switchThumb",
     )
     Box(
@@ -469,13 +477,17 @@ fun DesktopSwitch(
                 enabled = enabled,
                 interactionSource = interaction,
                 indication = null,
-            ) { onCheckedChange(!checked) },
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onCheckedChange(!checked)
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
-                .size(18.dp)
+                .width(thumbWidth)
+                .height(18.dp)
                 .shadow(1.5.dp, CircleShape, ambientColor = Color(0x28000000), spotColor = Color(0x28000000))
                 .clip(CircleShape)
                 .background(Color.White),
@@ -536,6 +548,7 @@ fun StannumTextField(
     singleLine: Boolean = true,
     mono: Boolean = false,
     leadingIcon: ImageVector? = null,
+    leadingPainter: Painter? = null,
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -595,7 +608,15 @@ fun StannumTextField(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (leadingIcon != null) {
+                    if (leadingPainter != null) {
+                        Icon(
+                            painter = leadingPainter,
+                            contentDescription = null,
+                            tint = if (focused) c.brand else c.textTertiary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    } else if (leadingIcon != null) {
                         Icon(
                             imageVector = leadingIcon,
                             contentDescription = null,
@@ -670,33 +691,56 @@ fun <T> SlidingSegmentedControlRich(
     val thumbRadius = if (compact) 6.5.dp else 7.5.dp
     val trackHeight = if (compact) 28.dp else 34.dp
 
-    val thumbBg = when (activeTone) {
+    val targetThumbBg = when (activeTone) {
         SegmentTone.DIRECT -> c.successBg
         SegmentTone.PROXY -> c.brandSoft
         SegmentTone.BLOCK -> c.dangerBg
         SegmentTone.DEFAULT -> c.segActive
     }
-    val thumbBorder = when (activeTone) {
+    val targetThumbBorder = when (activeTone) {
         SegmentTone.DIRECT -> c.successDot.copy(alpha = if (c.isDark) 0.34f else 0.28f)
         SegmentTone.PROXY -> c.brand.copy(alpha = if (c.isDark) 0.38f else 0.26f)
         SegmentTone.BLOCK -> c.danger.copy(alpha = if (c.isDark) 0.38f else 0.26f)
         SegmentTone.DEFAULT -> c.borderSubtle
     }
+    val thumbBg by animateColorAsState(
+        targetValue = targetThumbBg,
+        animationSpec = tween(if (reduced) 0 else 220, easing = MotionTokens.EaseDrawer),
+        label = "segThumbBg",
+    )
+    val thumbBorder by animateColorAsState(
+        targetValue = targetThumbBorder,
+        animationSpec = tween(if (reduced) 0 else 220, easing = MotionTokens.EaseDrawer),
+        label = "segThumbBorder",
+    )
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnSelect by rememberUpdatedState(onSelect)
 
     BoxWithConstraints(
         modifier = modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
             .clip(RoundedCornerShape(outerRadius))
             .background(c.segBg)
+            .pointerInput(enabled, options) {
+                if (enabled && options.size > 1) {
+                    detectHorizontalDragGestures { change, _ ->
+                        change.consume()
+                        val segW = size.width.toFloat() / options.size
+                        val idx = (change.position.x / segW).toInt().coerceIn(0, options.lastIndex)
+                        val target = options[idx].value
+                        if (target != currentSelected) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentOnSelect(target)
+                        }
+                    }
+                }
+            }
             .padding(pad),
     ) {
         val segmentWidth: Dp = maxWidth / count
         val thumbOffset by animateDpAsState(
             targetValue = segmentWidth * selectedIndex,
-            animationSpec = tween(
-                durationMillis = if (reduced) 0 else MotionTokens.SLIDE_PILL_MS,
-                easing = MotionTokens.EaseDrawer,
-            ),
+            animationSpec = if (reduced) snap() else spring(dampingRatio = 0.82f, stiffness = 460f),
             label = "segThumbOffset",
         )
 
@@ -721,13 +765,18 @@ fun <T> SlidingSegmentedControlRich(
             options.forEach { opt ->
                 val isActive = opt.value == selected
                 val interaction = remember { MutableInteractionSource() }
-                val textColor = when {
+                val targetTextColor = when {
                     isActive && opt.tone == SegmentTone.DIRECT -> c.success
                     isActive && opt.tone == SegmentTone.PROXY -> c.brand
                     isActive && opt.tone == SegmentTone.BLOCK -> c.danger
                     isActive -> c.textPrimary
                     else -> c.textSecondary
                 }
+                val textColor by animateColorAsState(
+                    targetValue = targetTextColor,
+                    animationSpec = tween(if (reduced) 0 else 200, easing = MotionTokens.EaseOutStrong),
+                    label = "segTextColor",
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -1208,7 +1257,7 @@ fun UserAvatarView(
             )
         } else {
             Icon(
-                imageVector = Icons.Rounded.Person,
+                painter = painterResource(R.drawable.ic_sn_role_person),
                 contentDescription = null,
                 tint = c.avatarFallbackIcon,
                 modifier = Modifier.size(iconSizeDp),

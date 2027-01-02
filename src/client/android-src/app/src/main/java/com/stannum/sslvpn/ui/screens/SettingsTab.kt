@@ -3,9 +3,13 @@ package com.stannum.sslvpn.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,14 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AltRoute
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -43,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -198,7 +196,11 @@ fun SettingsTab(
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                             )
-                            if (engineLocked) {
+                            AnimatedVisibility(
+                                visible = engineLocked,
+                                enter = expandVertically(tween(220, easing = MotionTokens.EaseDrawer)) + fadeIn(tween(180)),
+                                exit = shrinkVertically(tween(180, easing = MotionTokens.EaseDrawer)) + fadeOut(tween(140)),
+                            ) {
                                 Text(
                                     text = stringResource(R.string.settings_engine_locked),
                                     color = c.warning,
@@ -244,8 +246,12 @@ fun SettingsTab(
                         }
                         AnimatedVisibility(
                             visible = snapshot.tunnelMode == MobileTunnelMode.RULE,
-                            enter = fadeIn(tween(MotionTokens.QUICK_MS)) + expandHorizontally(),
-                            exit = fadeOut(tween(MotionTokens.EXIT_MS)) + shrinkHorizontally(),
+                            enter = slideInHorizontally(tween(240, easing = MotionTokens.EaseDrawer)) { it / 2 } +
+                                fadeIn(tween(200)) +
+                                expandHorizontally(tween(240, easing = MotionTokens.EaseDrawer)),
+                            exit = slideOutHorizontally(tween(200, easing = MotionTokens.EaseDrawer)) { it / 2 } +
+                                fadeOut(tween(160)) +
+                                shrinkHorizontally(tween(200, easing = MotionTokens.EaseDrawer)),
                         ) {
                             DesktopLinkButton(
                                 text = stringResource(R.string.settings_rules_btn),
@@ -345,10 +351,14 @@ internal fun DesktopSwitchSettingRow(
     subtitle: String? = null,
 ) {
     val c = LocalStannumColors.current
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onCheckedChange(!checked)
+            }
             .padding(horizontal = 18.dp, vertical = if (subtitle != null) 13.dp else 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
