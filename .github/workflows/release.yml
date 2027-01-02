@@ -444,8 +444,9 @@ jobs:
           if [ "$ARCHIVE_EXT" = "tar.gz" ]; then
             tar -czf "${OUT}/${ARCHIVE_NAME}" -C "$STAGE" .
           else
-            powershell -NoProfile -Command "Compress-Archive -Path '${STAGE}\*' -DestinationPath '${OUT}\${ARCHIVE_NAME}' -Force"
+            powershell -NoProfile -Command "Compress-Archive -Path '${STAGE}/*' -DestinationPath '${OUT}/${ARCHIVE_NAME}' -Force"
           fi
+          test -f "${OUT}/${ARCHIVE_NAME}"
 
           node -e "
             const crypto = require('node:crypto');
