@@ -550,7 +550,9 @@ jobs:
           key: android-ffi
 
       - name: Install cargo-ndk
-        uses: taiki-e/install-action@cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
 
       - name: Inject unified build tag, SemVer, and Android versionCode
         env:
