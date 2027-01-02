@@ -26,24 +26,24 @@ uniffi::setup_scaffolding!();
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum MobileError {
-    #[error("{message}")]
-    InvalidInput { message: String },
-    #[error("{message}")]
-    ServerInvalid { message: String },
-    #[error("{message}")]
-    ForceUpdateRequired { message: String },
-    #[error("{message}")]
-    AuthFailed { message: String },
-    #[error("{message}")]
-    Banned { message: String },
-    #[error("{message}")]
-    CertTrustRequired { message: String },
-    #[error("{message}")]
-    CertMismatch { message: String },
-    #[error("{message}")]
-    TunnelFailed { message: String },
-    #[error("{message}")]
-    StateError { message: String },
+    #[error("{detail}")]
+    InvalidInput { detail: String },
+    #[error("{detail}")]
+    ServerInvalid { detail: String },
+    #[error("{detail}")]
+    ForceUpdateRequired { detail: String },
+    #[error("{detail}")]
+    AuthFailed { detail: String },
+    #[error("{detail}")]
+    Banned { detail: String },
+    #[error("{detail}")]
+    CertTrustRequired { detail: String },
+    #[error("{detail}")]
+    CertMismatch { detail: String },
+    #[error("{detail}")]
+    TunnelFailed { detail: String },
+    #[error("{detail}")]
+    StateError { detail: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -306,7 +306,7 @@ fn to_mobile_snapshot(core: &CoreState) -> MobileSnapshot {
 
 fn build_tls_policy(core: &CoreState, server: &str) -> Result<TlsVerificationPolicy, MobileError> {
     core.build_tls_policy_for_server(server)
-        .map_err(|e| MobileError::InvalidInput { message: e })
+        .map_err(|e| MobileError::InvalidInput { detail: e })
 }
 
 #[derive(uniffi::Object)]
@@ -337,7 +337,7 @@ impl StannumMobileClient {
 
     fn lock_core(&self) -> Result<std::sync::MutexGuard<'_, CoreState>, MobileError> {
         self.core.lock().map_err(|_| MobileError::StateError {
-            message: "核心状态锁不可用".to_string(),
+            detail: "核心状态锁不可用".to_string(),
         })
     }
 }
@@ -401,7 +401,7 @@ impl StannumMobileClient {
         let raw_server = server.trim().to_string();
         if raw_server.is_empty() {
             return Err(MobileError::InvalidInput {
-                message: "请输入服务器地址".to_string(),
+                detail: "请输入服务器地址".to_string(),
             });
         }
         let server = normalize_server_address(&raw_server);
@@ -409,7 +409,7 @@ impl StannumMobileClient {
             let core = self.lock_core()?;
             let trusted = core
                 .has_trusted_cert_for_server(&server)
-                .map_err(|e| MobileError::CertMismatch { message: e })?;
+                .map_err(|e| MobileError::CertMismatch { detail: e })?;
             (
                 core.settings.tls_verify,
                 trusted,
@@ -425,7 +425,7 @@ impl StannumMobileClient {
             Err(detail) => {
                 if tls_verify && already_trusted && is_tls_security_mismatch(&detail) {
                     return Err(MobileError::CertMismatch {
-                        message: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击"
+                        detail: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击"
                             .to_string(),
                     });
                 }
@@ -433,16 +433,16 @@ impl StannumMobileClient {
                     let inspected = self
                         .rt
                         .block_on(fetch_server_certificate(&server, APP_VERSION_TAG, &fp))
-                        .map_err(|e| MobileError::ServerInvalid { message: e })?;
+                        .map_err(|e| MobileError::ServerInvalid { detail: e })?;
                     let fp_display = inspected.fingerprint_display.clone();
                     if let Ok(mut sess) = self.session.lock() {
                         sess.pending_certs.insert(server.clone(), inspected);
                     }
                     return Err(MobileError::CertTrustRequired {
-                        message: format!("请核对服务器证书指纹：{fp_display}"),
+                        detail: format!("请核对服务器证书指纹：{fp_display}"),
                     });
                 }
-                return Err(MobileError::ServerInvalid { message: detail });
+                return Err(MobileError::ServerInvalid { detail });
             }
         };
         if let Ok(mut sess) = self.session.lock() {
@@ -472,12 +472,12 @@ impl StannumMobileClient {
         let account = account.trim().to_string();
         if raw_server.is_empty() {
             return Err(MobileError::InvalidInput {
-                message: "请输入服务器地址".to_string(),
+                detail: "请输入服务器地址".to_string(),
             });
         }
         if account.is_empty() || password.is_empty() {
             return Err(MobileError::InvalidInput {
-                message: "请输入账号与密码".to_string(),
+                detail: "请输入账号与密码".to_string(),
             });
         }
 
@@ -486,7 +486,7 @@ impl StannumMobileClient {
             let core = self.lock_core()?;
             let trusted = core
                 .has_trusted_cert_for_server(&server)
-                .map_err(|e| MobileError::CertMismatch { message: e })?;
+                .map_err(|e| MobileError::CertMismatch { detail: e })?;
             (
                 core.settings.tls_verify,
                 trusted,
@@ -509,7 +509,7 @@ impl StannumMobileClient {
                 }
                 if tls_verify && already_trusted && is_tls_security_mismatch(&detail) {
                     return Err(MobileError::CertMismatch {
-                        message: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击；若服务端已重装证书，请删除 certs/ 下对应记录后重试"
+                        detail: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击；若服务端已重装证书，请删除 certs/ 下对应记录后重试"
                             .to_string(),
                     });
                 }
@@ -524,7 +524,7 @@ impl StannumMobileClient {
                                 sess.pending_certs.insert(server.clone(), inspected);
                             }
                             return Err(MobileError::CertTrustRequired {
-                                message: format!("首次连接请核对服务器证书指纹：{fp_display}"),
+                                detail: format!("首次连接请核对服务器证书指纹：{fp_display}"),
                             });
                         }
                         Err(probe_err) => {
@@ -535,13 +535,13 @@ impl StannumMobileClient {
                     }
                 }
                 return Err(MobileError::ServerInvalid {
-                    message: "输入的服务器地址错误，请重新输入或联系管理员".to_string(),
+                    detail: "输入的服务器地址错误，请重新输入或联系管理员".to_string(),
                 });
             }
         };
         if probe.force_update {
             return Err(MobileError::ForceUpdateRequired {
-                message: probe
+                detail: probe
                     .update_message
                     .unwrap_or_else(|| "客户端版本过旧，请更新后重试".to_string()),
             });
@@ -568,19 +568,19 @@ impl StannumMobileClient {
                 None,
                 &login_body,
             ))
-            .map_err(|e| MobileError::AuthFailed { message: e })?;
+            .map_err(|e| MobileError::AuthFailed { detail: e })?;
 
         if status != 200 || env.status != ApiStatus::Success {
             let msg = env
                 .message
                 .unwrap_or_else(|| format!("登录失败（HTTP {status}）"));
             if env.error_code.as_deref() == Some("USER_BANNED") || status == 403 {
-                return Err(MobileError::Banned { message: msg });
+                return Err(MobileError::Banned { detail: msg });
             }
-            return Err(MobileError::AuthFailed { message: msg });
+            return Err(MobileError::AuthFailed { detail: msg });
         }
         let login_dto = env.data.ok_or_else(|| MobileError::AuthFailed {
-            message: "服务端未返回登录凭证".to_string(),
+            detail: "服务端未返回登录凭证".to_string(),
         })?;
 
         self.emit_stage("signing_in", "正在登录服务器");
@@ -600,7 +600,7 @@ impl StannumMobileClient {
         let auth = self
             .rt
             .block_on(authenticate_remote(&dial_cfg))
-            .map_err(|e| MobileError::AuthFailed { message: e })?;
+            .map_err(|e| MobileError::AuthFailed { detail: e })?;
 
         let profile_opt = self
             .rt
@@ -673,7 +673,7 @@ impl StannumMobileClient {
         let activation_code = activation_code.trim().to_string();
         if raw_server.is_empty() || account.chars().count() < 3 || password.len() < 8 || activation_code.is_empty() {
             return Err(MobileError::InvalidInput {
-                message: "请检查服务器地址、账号（>=3位）、密码（>=8位）和激活码".to_string(),
+                detail: "请检查服务器地址、账号（>=3位）、密码（>=8位）和激活码".to_string(),
             });
         }
         let server = normalize_server_address(&raw_server);
@@ -681,7 +681,7 @@ impl StannumMobileClient {
             let core = self.lock_core()?;
             let trusted = core
                 .has_trusted_cert_for_server(&server)
-                .map_err(|e| MobileError::CertMismatch { message: e })?;
+                .map_err(|e| MobileError::CertMismatch { detail: e })?;
             (
                 core.settings.tls_verify,
                 trusted,
@@ -697,7 +697,7 @@ impl StannumMobileClient {
             Err(detail) => {
                 if tls_verify && already_trusted && is_tls_security_mismatch(&detail) {
                     return Err(MobileError::CertMismatch {
-                        message: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击"
+                        detail: "服务器证书与本地 certs/ 加密保存的证书不匹配，已拦截疑似中间人攻击"
                             .to_string(),
                     });
                 }
@@ -711,11 +711,11 @@ impl StannumMobileClient {
                             sess.pending_certs.insert(server.clone(), inspected);
                         }
                         return Err(MobileError::CertTrustRequired {
-                            message: format!("首次连接请核对服务器证书指纹：{fp_display}"),
+                            detail: format!("首次连接请核对服务器证书指纹：{fp_display}"),
                         });
                     }
                 }
-                return Err(MobileError::ServerInvalid { message: detail });
+                return Err(MobileError::ServerInvalid { detail });
             }
         };
         let body = RegisterBody {
@@ -738,10 +738,10 @@ impl StannumMobileClient {
                 None,
                 &body,
             ))
-            .map_err(|e| MobileError::AuthFailed { message: e })?;
+            .map_err(|e| MobileError::AuthFailed { detail: e })?;
         if status != 201 && status != 200 {
             return Err(MobileError::AuthFailed {
-                message: env
+                detail: env
                     .message
                     .unwrap_or_else(|| format!("注册失败（HTTP {status}）")),
             });
@@ -753,7 +753,7 @@ impl StannumMobileClient {
         let _ = self.disconnect();
         let logout_ctx = {
             let mut sess = self.session.lock().map_err(|_| MobileError::StateError {
-                message: "会话锁不可用".to_string(),
+                detail: "会话锁不可用".to_string(),
             })?;
             let ctx = (
                 sess.server_addr.clone(),
@@ -800,7 +800,7 @@ impl StannumMobileClient {
             .ok()
             .and_then(|s| s.creds.clone())
             .ok_or_else(|| MobileError::AuthFailed {
-                message: "请先登录服务器".to_string(),
+                detail: "请先登录服务器".to_string(),
             })?;
         let (tls_policy, mtu, engine) = {
             let mut core = self.lock_core()?;
@@ -834,7 +834,7 @@ impl StannumMobileClient {
                 self.emit_snapshot(to_mobile_snapshot(&core));
             }
             self.emit_stage("", "");
-            MobileError::TunnelFailed { message: e }
+            MobileError::TunnelFailed { detail: e }
         })?;
         let assigned = dialed.assigned().clone();
         let protocol_label = dialed.protocol_label();
@@ -863,7 +863,7 @@ impl StannumMobileClient {
             .ok()
             .and_then(|mut s| s.pending_dial.take())
             .ok_or_else(|| MobileError::StateError {
-                message: "没有待接管的隧道握手会话".to_string(),
+                detail: "没有待接管的隧道握手会话".to_string(),
             })?;
         self.emit_stage("configuring_adapter", "正在配置虚拟网卡");
         let (ev_tx, mut ev_rx) = mpsc::channel::<TunnelEvent>(128);
@@ -876,7 +876,7 @@ impl StannumMobileClient {
                     self.emit_snapshot(to_mobile_snapshot(&core));
                 }
                 self.emit_stage("", "");
-                MobileError::TunnelFailed { message: e }
+                MobileError::TunnelFailed { detail: e }
             })?;
         let handle = Arc::new(handle);
         if let Ok(mut sess) = self.session.lock() {
@@ -1023,7 +1023,7 @@ impl StannumMobileClient {
                 && core.connection.status != ConnectionStatus::Offline
             {
                 return Err(MobileError::InvalidInput {
-                    message: "仅允许在未连接状态下切换隧道引擎".to_string(),
+                    detail: "仅允许在未连接状态下切换隧道引擎".to_string(),
                 });
             }
             next.tunnel_engine = target_engine;
@@ -1033,7 +1033,7 @@ impl StannumMobileClient {
             next.network_optimize_mtu = mtu_optimize;
             next.language = language;
             core.update_settings(next)
-                .map_err(|e| MobileError::InvalidInput { message: e })?;
+                .map_err(|e| MobileError::InvalidInput { detail: e })?;
             to_mobile_snapshot(&core)
         };
         self.emit_snapshot(snap.clone());
@@ -1068,12 +1068,12 @@ impl StannumMobileClient {
         let key = normalize_server_address(&server);
         let inspected = {
             let mut sess = self.session.lock().map_err(|_| MobileError::StateError {
-                message: "会话锁不可用".to_string(),
+                detail: "会话锁不可用".to_string(),
             })?;
             sess.pending_certs
                 .remove(&key)
                 .ok_or_else(|| MobileError::InvalidInput {
-                    message: "待确认的服务器证书已过期，请重试".to_string(),
+                    detail: "待确认的服务器证书已过期，请重试".to_string(),
                 })?
         };
         if !inspected
@@ -1081,13 +1081,13 @@ impl StannumMobileClient {
             .eq_ignore_ascii_case(expected_spki_sha256.trim())
         {
             return Err(MobileError::CertMismatch {
-                message: "待确认的服务器证书指纹不匹配，已拒绝保存".to_string(),
+                detail: "待确认的服务器证书指纹不匹配，已拒绝保存".to_string(),
             });
         }
         let snap = {
             let mut core = self.lock_core()?;
             core.trust_server_certificate(inspected)
-                .map_err(|e| MobileError::StateError { message: e })?;
+                .map_err(|e| MobileError::StateError { detail: e })?;
             to_mobile_snapshot(&core)
         };
         self.emit_snapshot(snap.clone());
@@ -1105,7 +1105,7 @@ impl StannumMobileClient {
         let mut core = self.lock_core()?;
         core.export_logs()
             .map(|r| r.path)
-            .map_err(|e| MobileError::StateError { message: e })
+            .map_err(|e| MobileError::StateError { detail: e })
     }
 }
 

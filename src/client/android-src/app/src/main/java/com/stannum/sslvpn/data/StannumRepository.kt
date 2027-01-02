@@ -200,4 +200,4 @@ class StannumRepository(
 }
 
 private fun Throwable.displayMessage(): String? =
-    message?.removePrefix("message=")?.ifBlank { message }
+    message?.removePrefix("detail=")?.ifBlank { message }
