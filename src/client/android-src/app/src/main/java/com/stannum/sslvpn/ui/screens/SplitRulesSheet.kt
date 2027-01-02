@@ -221,22 +221,13 @@ fun SplitRulesSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
+                Text(
+                    text = stringResource(R.string.split_other_apps),
+                    color = c.textPrimary,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f).padding(end = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.split_other_apps),
-                        color = c.textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = stringResource(R.string.split_other_apps_desc),
-                        color = c.textTertiary,
-                        fontSize = 11.5.sp,
-                    )
-                }
+                )
                 SlidingSegmentedControlRich(
                     options = listOf(
                         SegmentedOption(MobileProxyMode.DIRECT, "Direct", SegmentTone.DIRECT),

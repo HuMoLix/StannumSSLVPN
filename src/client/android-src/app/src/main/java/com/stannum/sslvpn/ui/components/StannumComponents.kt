@@ -149,7 +149,7 @@ fun Modifier.tactilePress(
 @Composable
 fun StannumCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 20.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalStannumColors.current
@@ -184,7 +184,7 @@ fun InsetGroupedCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    StannumCard(modifier = modifier, cornerRadius = 12.dp, content = content)
+    StannumCard(modifier = modifier, cornerRadius = 20.dp, content = content)
 }
 
 @Composable
@@ -519,7 +519,7 @@ fun StannumTextField(
     val c = LocalStannumColors.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val height = if (compact) 34.dp else 40.dp
+    val height = if (compact) 38.dp else 46.dp
     val borderColor = when {
         isError -> c.danger
         focused -> c.brand
@@ -530,7 +530,7 @@ fun StannumTextField(
         focused -> c.brand.copy(alpha = if (c.isDark) 0.22f else 0.14f)
         else -> Color.Transparent
     }
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
 
     BasicTextField(
         value = value,
@@ -640,10 +640,10 @@ fun <T> SlidingSegmentedControlRich(
     val selectedIndex = options.indexOfFirst { it.value == selected }.coerceAtLeast(0)
     val activeTone = options.getOrNull(selectedIndex)?.tone ?: SegmentTone.DEFAULT
 
-    val outerRadius = if (compact) 7.dp else 8.dp
-    val pad = if (compact) 2.dp else 2.5.dp
-    val thumbRadius = if (compact) 5.5.dp else 6.dp
-    val trackHeight = if (compact) 26.dp else 28.dp
+    val outerRadius = if (compact) 9.dp else 10.dp
+    val pad = if (compact) 2.5.dp else 3.dp
+    val thumbRadius = if (compact) 6.5.dp else 7.5.dp
+    val trackHeight = if (compact) 28.dp else 34.dp
 
     val thumbBg = when (activeTone) {
         SegmentTone.DIRECT -> c.successBg
@@ -743,13 +743,13 @@ fun DesktopPrimaryButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     compact: Boolean = false,
-    height: Dp = if (compact) 30.dp else 36.dp,
+    height: Dp = if (compact) 32.dp else 42.dp,
     icon: ImageVector? = null,
     letterSpacingSp: Float = 0f,
 ) {
     val c = LocalStannumColors.current
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(if (compact) 8.dp else 9.dp)
+    val shape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
     val bg = if (enabled) c.brand else c.brand.copy(alpha = if (c.isDark) 0.35f else 0.55f)
     Box(
         modifier = modifier
@@ -813,12 +813,12 @@ fun DesktopSecondaryButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     compact: Boolean = false,
-    height: Dp = if (compact) 30.dp else 34.dp,
+    height: Dp = if (compact) 32.dp else 38.dp,
     icon: ImageVector? = null,
 ) {
     val c = LocalStannumColors.current
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
     Box(
         modifier = modifier
             .height(height)
@@ -874,11 +874,11 @@ fun DesktopDangerSoftButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     compact: Boolean = false,
-    height: Dp = if (compact) 30.dp else 36.dp,
+    height: Dp = if (compact) 32.dp else 42.dp,
 ) {
     val c = LocalStannumColors.current
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(if (compact) 8.dp else 9.dp)
+    val shape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
     Box(
         modifier = modifier
             .height(height)
@@ -1037,7 +1037,7 @@ fun StannumDialog(
             dismissOnClickOutside = dismissible,
         ),
     ) {
-        val shape = RoundedCornerShape(16.dp)
+        val shape = RoundedCornerShape(22.dp)
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)

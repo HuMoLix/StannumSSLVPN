@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stannum.sslvpn.R
 import com.stannum.sslvpn.data.StannumRepository
+import com.stannum.sslvpn.ui.components.DesktopDangerSoftButton
 import com.stannum.sslvpn.ui.components.DesktopIconButton
 import com.stannum.sslvpn.ui.components.DesktopLinkButton
 import com.stannum.sslvpn.ui.components.DesktopPrimaryButton
@@ -71,6 +72,7 @@ fun ProfileTab(
     snapshot: MobileSnapshot,
     repository: StannumRepository,
     onOpenAdmin: (() -> Unit)? = null,
+    onRequestLogout: () -> Unit = {},
 ) {
     val c = LocalStannumColors.current
     val scope = rememberCoroutineScope()
@@ -94,23 +96,13 @@ fun ProfileTab(
 
     val maxDevicesText = if (snapshot.maxDeviceCount == 0u) "∞" else snapshot.maxDeviceCount.toString()
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // .sn-pane-header
-        Text(
-            text = stringResource(R.string.tab_profile),
-            color = c.textPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.4).sp,
-            modifier = Modifier.padding(bottom = 2.dp),
-        )
-
-        // Desktop .profile-header-card
-        StannumCard {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Account Header Card (no duplicate top title; already shown in HomeScreen top bar)
+        StannumCard(cornerRadius = 20.dp) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -119,11 +111,11 @@ fun ProfileTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Box(modifier = Modifier.size(52.dp)) {
+                    Box(modifier = Modifier.size(58.dp)) {
                         UserAvatarView(
                             bitmap = avatarBitmap,
-                            sizeDp = 50.dp,
-                            iconSizeDp = 26.dp,
+                            sizeDp = 56.dp,
+                            iconSizeDp = 28.dp,
                         )
                         RoleCornerBadge(
                             role = snapshot.role,
@@ -134,9 +126,9 @@ fun ProfileTab(
                         Text(
                             text = snapshot.username,
                             color = c.textPrimary,
-                            fontSize = 16.5.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.16).sp,
+                            letterSpacing = (-0.2).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -302,34 +294,24 @@ fun ProfileTab(
             }
         }
 
-        // Security Group (.profile-security-row)
+        // Security Group (single clean row — zero redundant description)
         Column {
             GroupSectionLabel(stringResource(R.string.profile_group_security))
-            StannumCard {
+            StannumCard(cornerRadius = 20.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .height(54.dp)
+                        .padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f).padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.profile_login_password),
-                            color = c.textPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = stringResource(R.string.profile_login_password_desc),
-                            color = c.textTertiary,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.profile_login_password),
+                        color = c.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
                     DesktopSecondaryButton(
                         text = stringResource(R.string.profile_change_password),
                         compact = true,
@@ -341,8 +323,9 @@ fun ProfileTab(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(54.dp)
                             .clickable { onOpenAdmin() }
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                            .padding(horizontal = 18.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -359,7 +342,7 @@ fun ProfileTab(
                             Text(
                                 text = stringResource(R.string.admin_title),
                                 color = c.textPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                             )
                         }
@@ -372,33 +355,29 @@ fun ProfileTab(
             }
         }
 
-        // Desktop Footnote (.sn-footnote)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp, start = 4.dp, end = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        // Clean full-width Sign Out button (placed safely on Profile tab)
+        DesktopDangerSoftButton(
+            text = stringResource(R.string.action_logout),
+            height = 44.dp,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onRequestLogout,
+        )
+
+        // Minimal tappable Device ID footnote (removed redundant "contact admin" copy)
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
+            contentAlignment = Alignment.Center,
         ) {
             TabularMonoText(
-                text = stringResource(R.string.profile_machine_id, snapshot.machineId.take(18)),
+                text = stringResource(R.string.profile_machine_id, snapshot.machineId.take(20)),
                 color = c.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontSize = 11.sp),
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .clickable {
-                        clipboard.setText(AnnotatedString(snapshot.machineId))
-                        repository.showToast(copiedToast, ToastTone.SUCCESS)
-                    },
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.profile_contact_admin),
-                color = c.textTertiary,
-                fontSize = 11.sp,
-                maxLines = 1,
+                modifier = Modifier.clickable {
+                    clipboard.setText(AnnotatedString(snapshot.machineId))
+                    repository.showToast(copiedToast, ToastTone.SUCCESS)
+                },
             )
         }
     }

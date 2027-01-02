@@ -82,18 +82,10 @@ fun AboutTab(
     val unboundToast = stringResource(R.string.toast_unbound)
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = stringResource(R.string.tab_about),
-            color = c.textPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.4).sp,
-        )
-
-        // Version Info Group (.about-group)
+        // Version Info Group (title lives in HomeScreen top bar)
         Column {
             GroupSectionLabel(stringResource(R.string.about_group_version))
-            StannumCard {
+            StannumCard(cornerRadius = 20.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -191,15 +183,14 @@ fun AboutTab(
             }
         }
 
-        // Diagnostics Group (1:1 AboutView.vue)
+        // Diagnostics Group (zero redundant subtitles)
         Column {
             GroupSectionLabel(stringResource(R.string.about_group_diag))
-            StannumCard {
+            StannumCard(cornerRadius = 20.dp) {
                 DesktopSwitchSettingRow(
                     icon = Icons.Outlined.BugReport,
                     tone = IconTileTone.SLATE,
                     title = stringResource(R.string.about_debug_mode),
-                    subtitle = stringResource(R.string.about_debug_mode_desc),
                     checked = snapshot.debugMode,
                     onCheckedChange = { scope.launch { repository.setDebugMode(it) } },
                 )
@@ -207,7 +198,8 @@ fun AboutTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .height(56.dp)
+                        .padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -217,20 +209,12 @@ fun AboutTab(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         IconTile(Icons.Outlined.Download, IconTileTone.BLUE)
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = stringResource(R.string.action_export_logs),
-                                color = c.textPrimary,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = stringResource(R.string.about_logs_desc),
-                                color = c.textTertiary,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.action_export_logs),
+                            color = c.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
                     DesktopPrimaryButton(
                         text = stringResource(R.string.about_export_now),

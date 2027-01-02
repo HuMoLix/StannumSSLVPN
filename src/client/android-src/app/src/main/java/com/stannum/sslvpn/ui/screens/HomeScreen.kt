@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Person
@@ -43,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -56,9 +54,7 @@ import com.stannum.sslvpn.data.StageNotice
 import com.stannum.sslvpn.data.StannumRepository
 import com.stannum.sslvpn.ui.components.DesktopCheckbox
 import com.stannum.sslvpn.ui.components.DesktopDangerSolidButton
-import com.stannum.sslvpn.ui.components.DesktopIconButton
 import com.stannum.sslvpn.ui.components.DesktopSecondaryButton
-import com.stannum.sslvpn.ui.components.IconHoverTone
 import com.stannum.sslvpn.ui.components.StannumDialog
 import com.stannum.sslvpn.ui.components.UserAvatarView
 import com.stannum.sslvpn.ui.components.tactilePress
@@ -70,7 +66,7 @@ import kotlinx.coroutines.launch
 import uniffi.stannum_android_ffi.MobileConnectionStatus
 import uniffi.stannum_android_ffi.MobileSnapshot
 
-private data class DesktopNavTab(
+private data class GoogleNavTab(
     val index: Int,
     val labelRes: Int,
     val icon: ImageVector,
@@ -110,25 +106,21 @@ fun HomeScreen(
         MobileConnectionStatus.DISCONNECTING -> c.warning
         else -> c.textDisabled
     }
-    val statusTextColor = when (snapshot.status) {
-        MobileConnectionStatus.ONLINE -> c.success
-        MobileConnectionStatus.CONNECTING -> c.brand
-        MobileConnectionStatus.DISCONNECTING -> c.warning
-        else -> c.textTertiary
-    }
-    val statusText = when (snapshot.status) {
-        MobileConnectionStatus.ONLINE -> stringResource(R.string.status_online)
-        MobileConnectionStatus.CONNECTING -> stringResource(R.string.status_connecting)
-        else -> stringResource(R.string.status_offline)
-    }
 
     val tabs = remember {
         listOf(
-            DesktopNavTab(0, R.string.tab_connection, Icons.Outlined.VerifiedUser),
-            DesktopNavTab(1, R.string.tab_profile, Icons.Outlined.Person),
-            DesktopNavTab(2, R.string.tab_settings, Icons.Outlined.Tune),
-            DesktopNavTab(3, R.string.tab_about, Icons.Outlined.Info),
+            GoogleNavTab(0, R.string.tab_connection, Icons.Outlined.VerifiedUser),
+            GoogleNavTab(1, R.string.tab_profile, Icons.Outlined.Person),
+            GoogleNavTab(2, R.string.tab_settings, Icons.Outlined.Tune),
+            GoogleNavTab(3, R.string.tab_about, Icons.Outlined.Info),
         )
+    }
+
+    val topTitle = when (selectedTab) {
+        0 -> "Stannum"
+        1 -> stringResource(R.string.tab_profile)
+        2 -> stringResource(R.string.tab_settings)
+        else -> stringResource(R.string.tab_about)
     }
 
     Column(
@@ -136,119 +128,91 @@ fun HomeScreen(
             .fillMaxSize()
             .background(c.canvas),
     ) {
-        // Top Desktop Sidebar-DNA Chrome Bar (#ECEEF2 / #1C1E22)
-        Column(
+        // Clean Airy Google-Style Top App Bar (blends on canvas)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(c.chromeBg)
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .height(60.dp)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            Text(
+                text = topTitle,
+                color = c.textPrimary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.44).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Identity Pill (mirrors .sidebar-identity)
-                Row(
+                if (isAdmin) {
+                    val adminInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .tactilePress(adminInteraction)
+                            .clip(CircleShape)
+                            .background(c.brandSoft)
+                            .clickable(
+                                interactionSource = adminInteraction,
+                                indication = null,
+                            ) { adminOpen = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.GridView,
+                            contentDescription = stringResource(R.string.admin_title),
+                            tint = c.brand,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                // Google Account-style Avatar with live status dot
+                val avatarInteraction = remember { MutableInteractionSource() }
+                Box(
                     modifier = Modifier
-                        .weight(1f, fill = false)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.identityBg)
-                        .clickable { selectedTab = 1 }
-                        .padding(horizontal = 9.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        .size(38.dp)
+                        .tactilePress(avatarInteraction)
+                        .clickable(
+                            interactionSource = avatarInteraction,
+                            indication = null,
+                        ) { selectedTab = 1 },
                 ) {
                     UserAvatarView(
                         bitmap = avatarBitmap,
-                        sizeDp = 32.dp,
-                        iconSizeDp = 17.dp,
+                        sizeDp = 36.dp,
+                        iconSizeDp = 19.dp,
+                        modifier = Modifier.align(Alignment.Center),
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = snapshot.username.ifBlank { "—" },
-                            color = c.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(statusDotColor),
-                            )
-                            Text(
-                                text = statusText,
-                                color = statusTextColor,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-
-                // Right chrome actions: Admin pill (if admin) + Logout button
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (isAdmin) {
-                        Row(
-                            modifier = Modifier
-                                .height(30.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(c.navActiveBg.copy(alpha = if (c.isDark) 0.7f else 0.85f))
-                                .border(0.75.dp, c.borderSubtle, RoundedCornerShape(8.dp))
-                                .clickable { adminOpen = true }
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.GridView,
-                                contentDescription = null,
-                                tint = c.brand,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.admin_title),
-                                color = c.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    DesktopIconButton(
-                        icon = Icons.AutoMirrored.Outlined.Logout,
-                        contentDescription = stringResource(R.string.action_logout),
-                        tint = c.textTertiary,
-                        hoverTone = IconHoverTone.DANGER,
-                        size = 30.dp,
-                        iconSize = 16.dp,
-                        onClick = { logoutDialogOpen = true },
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .align(Alignment.BottomEnd)
+                            .clip(CircleShape)
+                            .background(c.canvas)
+                            .padding(1.5.dp)
+                            .clip(CircleShape)
+                            .background(statusDotColor),
                     )
                 }
             }
-            HorizontalDivider(thickness = 1.dp, color = c.chromeDivider)
         }
 
-        // Scrollable Detail Stage
+        // Scrollable Content Stage
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Crossfade(
                 targetState = selectedTab,
@@ -271,6 +235,7 @@ fun HomeScreen(
                         snapshot = snapshot,
                         repository = repository,
                         onOpenAdmin = if (isAdmin) { { adminOpen = true } } else null,
+                        onRequestLogout = { logoutDialogOpen = true },
                     )
                     2 -> SettingsTab(
                         snapshot = snapshot,
@@ -287,66 +252,55 @@ fun HomeScreen(
             }
         }
 
-        // Bottom Desktop Navigation Bar (#ECEEF2 / #1C1E22 with elevated white active card)
+        // Google Material 3 Bottom Navigation Bar with Active Pill Indicator
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(c.chromeBg)
+                .background(if (c.isDark) c.chromeBg else c.surface)
                 .navigationBarsPadding(),
         ) {
-            HorizontalDivider(thickness = 1.dp, color = c.chromeDivider)
+            HorizontalDivider(thickness = 0.5.dp, color = c.borderSubtle)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEach { tab ->
                     val active = selectedTab == tab.index
                     val interaction = remember { MutableInteractionSource() }
-                    val shape = RoundedCornerShape(8.dp)
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .tactilePress(interaction)
-                            .then(
-                                if (active && !c.isDark) {
-                                    Modifier.shadow(
-                                        elevation = 1.dp,
-                                        shape = shape,
-                                        ambientColor = Color(0x160F172A),
-                                        spotColor = Color(0x120F172A),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clip(shape)
-                            .background(if (active) c.navActiveBg else Color.Transparent)
-                            .then(
-                                if (active) Modifier.border(0.75.dp, c.navActiveBorder, shape)
-                                else Modifier,
-                            )
                             .clickable(
                                 interactionSource = interaction,
                                 indication = null,
                             ) { selectedTab = tab.index }
-                            .padding(vertical = 7.dp, horizontal = 4.dp),
+                            .padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = stringResource(tab.labelRes),
-                            tint = if (active) c.brand else c.textSecondary,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(width = 56.dp, height = 30.dp)
+                                .clip(CircleShape)
+                                .background(if (active) c.brandSoft else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = stringResource(tab.labelRes),
+                                tint = if (active) c.brand else c.textTertiary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                         Text(
                             text = stringResource(tab.labelRes),
-                            color = if (active) c.brand else c.textSecondary,
+                            color = if (active) c.textPrimary else c.textTertiary,
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -377,7 +331,7 @@ fun HomeScreen(
                 )
                 DesktopDangerSolidButton(
                     text = stringResource(R.string.action_logout),
-                    height = 30.dp,
+                    height = 32.dp,
                     onClick = {
                         logoutDialogOpen = false
                         onDisconnectRequested()

@@ -326,7 +326,7 @@ fun LoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Inner .login-form-card (inputs ONLY, matches LoginForm.vue & RegisterForm.vue)
-                StannumCard(cornerRadius = 14.dp) {
+                StannumCard(cornerRadius = 20.dp) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(11.dp),
@@ -580,7 +580,7 @@ fun LoginScreen(
                     },
                     enabled = !busy,
                     loading = busy,
-                    height = 42.dp,
+                    height = 48.dp,
                     letterSpacingSp = 0.8f,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {

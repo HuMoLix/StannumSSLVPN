@@ -24,8 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AltRoute
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Sync
@@ -82,23 +82,14 @@ fun SettingsTab(
     var langDialogOpen by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = stringResource(R.string.tab_settings),
-            color = c.textPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.4).sp,
-        )
-
-        // General Group (.settings-group)
+        // General Group (zero redundant subtitles; title lives in HomeScreen top bar)
         Column {
             GroupSectionLabel(stringResource(R.string.settings_group_general))
-            StannumCard {
+            StannumCard(cornerRadius = 20.dp) {
                 DesktopSwitchSettingRow(
                     icon = Icons.Outlined.Sync,
                     tone = IconTileTone.GREEN,
                     title = stringResource(R.string.setting_auto_reconnect),
-                    subtitle = stringResource(R.string.setting_auto_reconnect_desc),
                     checked = snapshot.autoReconnect,
                     onCheckedChange = { scope.launch { repository.updateSettings(autoReconnect = it) } },
                 )
@@ -106,7 +97,7 @@ fun SettingsTab(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .padding(horizontal = 18.dp, vertical = 13.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
@@ -114,20 +105,12 @@ fun SettingsTab(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         IconTile(Icons.Outlined.DarkMode, IconTileTone.INDIGO)
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = stringResource(R.string.settings_theme),
-                                color = c.textPrimary,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_theme_desc),
-                                color = c.textTertiary,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.settings_theme),
+                            color = c.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
                     SlidingSegmentedControl(
                         options = listOf(
@@ -144,43 +127,27 @@ fun SettingsTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(56.dp)
                         .clickable { langDialogOpen = true }
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .padding(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f).padding(end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         IconTile(Icons.Outlined.Language, IconTileTone.BLUE)
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = stringResource(R.string.settings_language),
-                                color = c.textPrimary,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_language_desc),
-                                color = c.textTertiary,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.settings_language),
+                            color = c.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
-                    // Desktop Naive UI NSelect box trigger
                     Row(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .widthIn(min = 108.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(c.inputBg)
-                            .border(1.dp, c.borderDefault, RoundedCornerShape(10.dp))
-                            .padding(start = 11.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = when (snapshot.language) {
@@ -190,14 +157,13 @@ fun SettingsTab(
                                 "ja-JP" -> "日本語"
                                 else -> stringResource(R.string.lang_system)
                             },
-                            color = c.textPrimary,
-                            fontSize = 12.5.sp,
+                            color = c.textTertiary,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.width(6.dp))
                         Icon(
-                            imageVector = Icons.Outlined.KeyboardArrowDown,
+                            imageVector = Icons.Outlined.ChevronRight,
                             contentDescription = null,
                             tint = c.textTertiary,
                             modifier = Modifier.size(16.dp),
@@ -207,14 +173,14 @@ fun SettingsTab(
             }
         }
 
-        // Network Group (.settings-group)
+        // Network Group (keep ONLY user-mandated certificate verification hint + locked engine warning)
         Column {
             GroupSectionLabel(stringResource(R.string.settings_group_network))
-            StannumCard {
+            StannumCard(cornerRadius = 20.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .padding(horizontal = 18.dp, vertical = 13.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -228,16 +194,16 @@ fun SettingsTab(
                             Text(
                                 text = stringResource(R.string.label_engine),
                                 color = c.textPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                             )
-                            Text(
-                                text = if (engineLocked) stringResource(R.string.settings_engine_locked)
-                                else stringResource(R.string.settings_engine_desc),
-                                color = if (engineLocked) c.warning else c.textTertiary,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                            )
+                            if (engineLocked) {
+                                Text(
+                                    text = stringResource(R.string.settings_engine_locked),
+                                    color = c.warning,
+                                    fontSize = 12.sp,
+                                )
+                            }
                         }
                     }
                     SlidingSegmentedControl(
@@ -248,14 +214,14 @@ fun SettingsTab(
                         selected = snapshot.engine,
                         enabled = !engineLocked,
                         onSelect = { scope.launch { repository.updateSettings(engine = it) } },
-                        modifier = Modifier.width(114.dp),
+                        modifier = Modifier.width(120.dp),
                     )
                 }
                 InsetDivider(hasIconTile = true)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .padding(horizontal = 18.dp, vertical = 13.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
@@ -264,25 +230,16 @@ fun SettingsTab(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f).padding(end = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             IconTile(Icons.Outlined.AltRoute, IconTileTone.INDIGO)
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = stringResource(R.string.label_tunnel_mode),
-                                    color = c.textPrimary,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_tunnel_mode_desc),
-                                    color = c.textTertiary,
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.label_tunnel_mode),
+                                color = c.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                         AnimatedVisibility(
                             visible = snapshot.tunnelMode == MobileTunnelMode.RULE,
@@ -291,7 +248,7 @@ fun SettingsTab(
                         ) {
                             DesktopLinkButton(
                                 text = stringResource(R.string.settings_rules_btn),
-                                fontSize = 12.5f,
+                                fontSize = 13f,
                                 onClick = onOpenSplitRules,
                             )
                         }
@@ -311,7 +268,6 @@ fun SettingsTab(
                     icon = Icons.Outlined.Bolt,
                     tone = IconTileTone.AMBER,
                     title = stringResource(R.string.setting_mtu_opt),
-                    subtitle = stringResource(R.string.settings_mtu_desc),
                     checked = snapshot.mtuOptimize,
                     onCheckedChange = { scope.launch { repository.updateSettings(mtuOptimize = it) } },
                 )
@@ -326,14 +282,7 @@ fun SettingsTab(
                 )
             }
         }
-
-        // Desktop Footnote (.sn-footnote)
-        Text(
-            text = stringResource(R.string.settings_footnote),
-            color = c.textTertiary,
-            fontSize = 11.5.sp,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-        )
+        Spacer(Modifier.height(4.dp))
     }
 
     if (langDialogOpen) {
@@ -390,16 +339,16 @@ internal fun DesktopSwitchSettingRow(
     icon: ImageVector,
     tone: IconTileTone,
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null,
 ) {
     val c = LocalStannumColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = if (subtitle != null) 13.dp else 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -413,16 +362,18 @@ internal fun DesktopSwitchSettingRow(
                 Text(
                     text = title,
                     color = c.textPrimary,
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    lineHeight = 18.sp,
+                    lineHeight = 19.sp,
                 )
-                Text(
-                    text = subtitle,
-                    color = c.textTertiary,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = c.textTertiary,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    )
+                }
             }
         }
         DesktopSwitch(

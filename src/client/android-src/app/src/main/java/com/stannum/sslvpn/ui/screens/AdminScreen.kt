@@ -189,11 +189,11 @@ fun AdminScreen(
             .fillMaxSize()
             .background(c.canvas),
     ) {
-        // Desktop Chrome Header (#ECEEF2 / #1C1E22) matching AdminWindow.vue sidebar style
+        // Clean Google-style Header + Tonal Pill Tab Bar
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(c.chromeBg)
+                .background(c.canvas)
                 .statusBarsPadding(),
         ) {
             Row(
@@ -211,57 +211,50 @@ fun AdminScreen(
                         icon = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = null,
                         tint = c.textPrimary,
-                        size = 32.dp,
-                        iconSize = 18.dp,
+                        size = 36.dp,
+                        iconSize = 20.dp,
                         onClick = onBack,
                     )
                     Text(
                         text = stringResource(R.string.admin_title),
                         color = c.textPrimary,
-                        fontSize = 15.5.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.15).sp,
+                        letterSpacing = (-0.4).sp,
                     )
                 }
                 DesktopIconButton(
                     icon = Icons.Outlined.Refresh,
                     contentDescription = null,
                     tint = c.textSecondary,
-                    size = 30.dp,
-                    iconSize = 16.dp,
+                    size = 34.dp,
+                    iconSize = 18.dp,
                     onClick = { scope.launch { reload(false) } },
                 )
             }
 
-            // Horizontal Desktop .nav-btn Tab Bar
+            // Horizontal Tonal Pill Tabs (Google Material 3 Expressive)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 navItems.forEach { item ->
                     val active = activeTab == item.index
-                    val shape = RoundedCornerShape(8.dp)
                     Row(
                         modifier = Modifier
-                            .height(32.dp)
-                            .then(
-                                if (active && !c.isDark) {
-                                    Modifier.shadow(1.dp, shape, ambientColor = Color(0x140F172A), spotColor = Color(0x100F172A))
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clip(shape)
-                            .background(if (active) c.navActiveBg else Color.Transparent)
-                            .then(
-                                if (active) Modifier.border(0.75.dp, c.navActiveBorder, shape)
-                                else Modifier,
+                            .height(36.dp)
+                            .clip(CircleShape)
+                            .background(if (active) c.brandSoft else c.surface)
+                            .border(
+                                width = if (active) 0.dp else 1.dp,
+                                color = if (active) Color.Transparent else c.borderSubtle,
+                                shape = CircleShape,
                             )
                             .clickable { activeTab = item.index }
-                            .padding(horizontal = 11.dp),
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -269,19 +262,19 @@ fun AdminScreen(
                             imageVector = item.icon,
                             contentDescription = null,
                             tint = if (active) c.brand else c.textSecondary,
-                            modifier = Modifier.size(15.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                         Text(
                             text = stringResource(item.labelRes),
                             color = if (active) c.brand else c.textSecondary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                         )
                     }
                 }
             }
-            HorizontalDivider(thickness = 1.dp, color = c.chromeDivider)
+            HorizontalDivider(thickness = 0.5.dp, color = c.borderSubtle)
         }
 
         // Pane Body
