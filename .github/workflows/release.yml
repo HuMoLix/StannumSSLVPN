@@ -337,8 +337,135 @@ jobs:
           path: release-assets/
           if-no-files-found: error
 
+  build-server:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform_key: linux-amd64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            archive_ext: tar.gz
+            bin_ext: ''
+          - platform_key: linux-arm64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            archive_ext: tar.gz
+            bin_ext: ''
+          - platform_key: windows-amd64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive_ext: zip
+            bin_ext: '.exe'
+
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust server dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src/server -> target
+          key: server-${{ matrix.target }}
+
+      - name: Sync server version fields to build tag
+        env:
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
+        run: |
+          node <<'EOF'
+          const fs = require('node:fs');
+          const tag = process.env.VERSION_TAG;
+          for (const file of [
+            'src/server/config/default.toml',
+            'src/server/crates/stannum-infra/src/config.rs',
+          ]) {
+            let text = fs.readFileSync(file, 'utf8');
+            for (const field of [
+              'server_version',
+              'min_client_version',
+              'latest_client_version',
+              'required_client_version',
+            ]) {
+              const reToml = new RegExp(`^(${field}\\s*=\\s*")[^"]*(")`, 'm');
+              const reRs = new RegExp(`(${field}:\\s*")[^"]*(")`, 'm');
+              if (reToml.test(text)) text = text.replace(reToml, `$1${tag}$2`);
+              if (reRs.test(text)) text = text.replace(reRs, `$1${tag}$2`);
+            }
+            fs.writeFileSync(file, text, 'utf8');
+          }
+          console.log(`Synced server version fields to ${tag}`);
+          EOF
+
+      - name: Run protocol and server workspace unit tests
+        run: |
+          cargo test --manifest-path src/protocol/Cargo.toml
+          cargo test --manifest-path src/server/Cargo.toml --workspace
+
+      - name: Build release server binaries
+        run: |
+          cargo build --manifest-path src/server/Cargo.toml \
+            -p stannum-api -p stannum-worker \
+            --release --target "${{ matrix.target }}"
+
+      - name: Package server binaries and checksum
+        env:
+          VERSION_TAG: ${{ needs.prepare.outputs.version_tag }}
+          PLATFORM_KEY: ${{ matrix.platform_key }}
+          TARGET: ${{ matrix.target }}
+          ARCHIVE_EXT: ${{ matrix.archive_ext }}
+          BIN_EXT: ${{ matrix.bin_ext }}
+        run: |
+          set -euo pipefail
+          STAGE="server-stage"
+          OUT="release-server-assets"
+          rm -rf "$STAGE" "$OUT"
+          mkdir -p "$STAGE" "$OUT"
+
+          BIN_DIR="src/server/target/${TARGET}/release"
+          cp "${BIN_DIR}/stannum-api${BIN_EXT}" "$STAGE/"
+          cp "${BIN_DIR}/stannum-worker${BIN_EXT}" "$STAGE/"
+          cp "src/server/config/default.toml" "$STAGE/server.toml.example"
+          if [ -z "$BIN_EXT" ]; then
+            chmod +x "${STAGE}/stannum-api" "${STAGE}/stannum-worker"
+          fi
+
+          ARCHIVE_NAME="stannum-server_${VERSION_TAG}_${PLATFORM_KEY}.${ARCHIVE_EXT}"
+          if [ "$ARCHIVE_EXT" = "tar.gz" ]; then
+            tar -czf "${OUT}/${ARCHIVE_NAME}" -C "$STAGE" .
+          else
+            powershell -NoProfile -Command "Compress-Archive -Path '${STAGE}\*' -DestinationPath '${OUT}\${ARCHIVE_NAME}' -Force"
+          fi
+
+          node -e "
+            const crypto = require('node:crypto');
+            const fs = require('node:fs');
+            const file = '${OUT}/${ARCHIVE_NAME}';
+            const hash = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+            fs.writeFileSync(file + '.sha256', hash + '  ${ARCHIVE_NAME}\n', 'utf8');
+            console.log(hash + '  ${ARCHIVE_NAME}');
+          "
+          ls -lh "$OUT"
+
+      - name: Upload server artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-server-${{ matrix.platform_key }}
+          path: release-server-assets/
+          if-no-files-found: error
+
   publish:
-    needs: [prepare, build]
+    needs: [prepare, build, build-server]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
