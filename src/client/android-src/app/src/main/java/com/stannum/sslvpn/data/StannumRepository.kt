@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import uniffi.stannum_android_ffi.MobileAssignedTunnel
 import uniffi.stannum_android_ffi.MobileCertChallenge
 import uniffi.stannum_android_ffi.MobileConnectionStatus
-import uniffi.stannum_android_ffi.MobileError
+import uniffi.stannum_android_ffi.MobileException
 import uniffi.stannum_android_ffi.MobileEventListener
 import uniffi.stannum_android_ffi.MobileSnapshot
 import uniffi.stannum_android_ffi.MobileTunnelEngine
@@ -88,10 +88,10 @@ class StannumRepository(
             _snapshot.value = it
         }.onFailure { err ->
             _stage.value = StageNotice()
-            if (err is MobileError.CertTrustRequired) {
+            if (err is MobileException.CertTrustRequired) {
                 _pendingCertChallenge.value = client.getPendingCertChallenge(server)
             } else {
-                _errorMessage.value = (err as? MobileError)?.message ?: err.message
+                _errorMessage.value = err.displayMessage()
             }
         }
     }
@@ -106,10 +106,10 @@ class StannumRepository(
             _errorMessage.value = null
             client.register(server, account, password, activationCode)
         }.onFailure { err ->
-            if (err is MobileError.CertTrustRequired) {
+            if (err is MobileException.CertTrustRequired) {
                 _pendingCertChallenge.value = client.getPendingCertChallenge(server)
             } else {
-                _errorMessage.value = (err as? MobileError)?.message ?: err.message
+                _errorMessage.value = err.displayMessage()
             }
         }
     }
@@ -127,7 +127,7 @@ class StannumRepository(
             _errorMessage.value = null
             client.dialTunnel()
         }.onFailure { err ->
-            _errorMessage.value = (err as? MobileError)?.message ?: err.message
+            _errorMessage.value = err.displayMessage()
         }
     }
 
@@ -137,7 +137,7 @@ class StannumRepository(
         }.onSuccess {
             _snapshot.value = it
         }.onFailure { err ->
-            _errorMessage.value = (err as? MobileError)?.message ?: err.message
+            _errorMessage.value = err.displayMessage()
         }
     }
 
@@ -164,7 +164,7 @@ class StannumRepository(
         }.onSuccess {
             _snapshot.value = it
         }.onFailure { err ->
-            _errorMessage.value = (err as? MobileError)?.message ?: err.message
+            _errorMessage.value = err.displayMessage()
         }
     }
 
@@ -183,7 +183,7 @@ class StannumRepository(
             _pendingCertChallenge.value = null
             _snapshot.value = it
         }.onFailure { err ->
-            _errorMessage.value = (err as? MobileError)?.message ?: err.message
+            _errorMessage.value = err.displayMessage()
         }
     }
 
@@ -198,3 +198,6 @@ class StannumRepository(
 
     fun isConnected(): Boolean = _snapshot.value.status == MobileConnectionStatus.ONLINE
 }
+
+private fun Throwable.displayMessage(): String? =
+    message?.removePrefix("message=")?.ifBlank { message }

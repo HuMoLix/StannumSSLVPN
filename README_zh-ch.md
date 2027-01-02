@@ -117,7 +117,7 @@ flowchart LR
 | --- | --- | --- |
 | **服务端** | Linux（`x86_64`、`aarch64`）— Ubuntu 18.04–26.04、Debian、CentOS/Rocky/Alma<br/>Windows Server / 10 / 11（`x86_64`） | `/dev/net/tun`（Linux）或内嵌 Wintun（Windows MSVC）、`CAP_NET_ADMIN` / 管理员权限、`net.ipv4.ip_forward = 1`、NAT（`iptables`/`firewalld`），放行 **`4433/TCP` + `4433/UDP`** |
 | **桌面客户端** | Windows 10/11（`x86_64`）<br/>Linux（`x86_64`）<br/>macOS（`arm64` & `x86_64`） | 需管理员 / root 权限创建虚拟网卡与管理路由；Windows 安装器自动引导 WebView2 |
-| **Android 客户端** | Android 8.0+（`arm64-v8a` / `armeabi-v7a`） | `VpnService` 权限；当前需使用 JDK + Android SDK/NDK + `cargo-ndk` 从 `src/client/android-src/` 编译 |
+| **Android 客户端** | Android 8.0+（`arm64-v8a`、`armeabi-v7a`、`x86_64`、`universal`） | `VpnService` 权限；GitHub Releases 提供预编译 APK（也可使用 JDK 17 + Android SDK/NDK + `cargo-ndk` + Gradle 8.11.1 从 `src/client/android-src/` 本地构建） |
 
 ### 客户端安装与更新方式
 
@@ -131,7 +131,12 @@ flowchart LR
   - 下载 `Stannum.SSLVPN_<TAG>_client_macos_arm-64.dmg`（或 `x86-64.dmg`），将 **Stannum SSLVPN** 拖入 `/Applications`。
   - **更新**：安装与服务端版本匹配的 `.dmg`，或通过签名 `.app.tar.gz` 更新包升级。
 - **Android**：
-  - 在配置了 JDK、Android SDK/NDK 与 `cargo-ndk` 的环境下执行 `scripts/build-android.ps1` 或通过 Android Studio 打开 `src/client/android-src/` 构建 APK。
+  - 从 GitHub Releases 下载对应架构的预编译 APK（可选配合 `.sha256` 校验）：
+    - `Stannum.SSLVPN_<TAG>_client_android_arm-64.apk`（绝大多数现代手机推荐）
+    - `Stannum.SSLVPN_<TAG>_client_android_arm-32.apk`（32 位 ARM 设备）
+    - `Stannum.SSLVPN_<TAG>_client_android_x86-64.apk`（模拟器 / x86_64 平板）
+    - `Stannum.SSLVPN_<TAG>_client_android_universal.apk`（通用安装包）
+  - 也可在安装 JDK 17、Android SDK/NDK、Rust Android target、`cargo-ndk` 与 Gradle 8.11.1 后，通过 Android Studio 打开 `src/client/android-src/` 或执行 `scripts/build-android.ps1` 本地构建。
 
 ---
 

@@ -117,7 +117,7 @@ All signed client installers and prebuilt server archives are published on [**Gi
 | --- | --- | --- |
 | **Server** | Linux (`x86_64`, `aarch64`) — Ubuntu 18.04–26.04, Debian, CentOS/Rocky/Alma<br/>Windows Server / 10 / 11 (`x86_64`) | `/dev/net/tun` (Linux) or embedded Wintun (Windows MSVC), `CAP_NET_ADMIN` / Administrator, `net.ipv4.ip_forward = 1`, NAT (`iptables`/`firewalld`), open **`4433/TCP` + `4433/UDP`** |
 | **Desktop Client** | Windows 10/11 (`x86_64`)<br/>Linux (`x86_64`)<br/>macOS (`arm64` & `x86_64`) | Administrator / root privileges to create TUN/Wintun and manage routes; WebView2 on Windows (bootstrapped automatically by installer) |
-| **Android Client** | Android 8.0+ (`arm64-v8a` / `armeabi-v7a`) | `VpnService` permission; build from `src/client/android-src/` with JDK + Android SDK/NDK + `cargo-ndk` |
+| **Android Client** | Android 8.0+ (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `universal`) | `VpnService` permission; prebuilt APKs published on GitHub Releases (or build locally from `src/client/android-src/` with JDK 17 + Android SDK/NDK + `cargo-ndk` + Gradle 8.11.1) |
 
 ### Client Installation & Updates
 
@@ -131,7 +131,12 @@ All signed client installers and prebuilt server archives are published on [**Gi
   - Download `Stannum.SSLVPN_<TAG>_client_macos_arm-64.dmg` (or `x86-64.dmg`) and drag **Stannum SSLVPN** into `/Applications`.
   - **Updating**: Install the new `.dmg` matching the server's `required_client_version`, or use the signed `.app.tar.gz` updater bundle.
 - **Android**:
-  - Open `src/client/android-src/` in Android Studio or run `scripts/build-android.ps1` with JDK, Android SDK/NDK, and `cargo-ndk` installed to compile the APK sharing `stannum-core` via UniFFI.
+  - Download the architecture-matched APK from GitHub Releases and verify its optional `.sha256` checksum:
+    - `Stannum.SSLVPN_<TAG>_client_android_arm-64.apk` (recommended for most modern phones)
+    - `Stannum.SSLVPN_<TAG>_client_android_arm-32.apk` (32-bit ARM devices)
+    - `Stannum.SSLVPN_<TAG>_client_android_x86-64.apk` (emulators / x86_64 tablets)
+    - `Stannum.SSLVPN_<TAG>_client_android_universal.apk` (universal fallback)
+  - Alternatively, build locally from `src/client/android-src/` with Android Studio or `scripts/build-android.ps1` (requires JDK 17, Android SDK/NDK, Rust Android targets, `cargo-ndk`, and Gradle 8.11.1).
 
 ---
 

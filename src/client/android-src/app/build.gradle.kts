@@ -12,16 +12,40 @@ android {
         applicationId = "com.stannum.sslvpn"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 701021952
         versionName = "v202701021952a"
+    }
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
+    val releaseKeystorePath = System.getenv("STANNUM_ANDROID_KEYSTORE_PATH")
+    val hasReleaseKeystore = !releaseKeystorePath.isNullOrBlank() && file(releaseKeystorePath).exists()
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = System.getenv("STANNUM_ANDROID_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("STANNUM_ANDROID_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("STANNUM_ANDROID_KEY_PASSWORD") ?: ""
+            }
         }
     }
 
     buildTypes {
         release {
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -61,6 +85,7 @@ android {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
+    implementation("androidx.annotation:annotation:1.9.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

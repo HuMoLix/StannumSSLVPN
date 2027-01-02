@@ -2,3 +2,6 @@
 -keep class com.sun.jna.** { *; }
 -keepclassmembers class * extends com.sun.jna.Structure { *; }
 -dontwarn java.awt.**
+-dontwarn com.sun.jna.**
+-keepclassmembers class * extends com.sun.jna.Callback { *; }
+-keepclassmembers interface * extends com.sun.jna.Library { *; }
