@@ -1,3 +1,7 @@
+mod admin;
+pub use admin::*;
+
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -6,17 +10,20 @@ use std::sync::{Arc, Mutex};
 use serde::Deserialize;
 use stannum_core::build_info::{APP_VERSION_TAG, BUILD_HASH};
 use stannum_core::models::{
-    ConnectionStatus, LicenseKeyRecord, LoginRequest, TunnelMode,
+    AppSplitRule, ConnectionStatus, LicenseKeyRecord, LoginRequest, ProxyMode, TunnelMode,
 };
 use stannum_core::state::CoreState;
 use stannum_core::tunnel::{
     attach_raw_fd_and_start, authenticate_remote, dial_tunnel, fetch_server_certificate,
-    is_untrusted_cert_error, probe_server_hi, tls_encrypted_post_json, tls_encrypted_request,
-    DialedTunnel, TunnelDialConfig, TunnelEngine, TunnelEvent, TunnelHandle,
+    fetch_server_update_version, is_untrusted_cert_error, probe_server_hi, tls_encrypted_post_json,
+    tls_encrypted_request, DialedTunnel, TunnelDialConfig, TunnelEngine, TunnelEvent,
+    TunnelHandle,
 };
+use stannum_core::version::compare_versions;
 use stannum_protocol::{
-    derive_password_key, normalize_server_address, ApiStatus, InspectedServerCert, LoginBody,
-    LoginResponseDto, LogoutBody, RegisterBody, TlsVerificationPolicy, UserSummaryDto,
+    derive_password_key, normalize_server_address, ApiStatus, ChangePasswordBody,
+    InspectedServerCert, LoginBody, LoginResponseDto, LogoutBody, RegisterBody,
+    TlsVerificationPolicy, UnbindResultDto, UserSummaryDto,
 };
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
@@ -95,6 +102,64 @@ impl From<MobileTunnelMode> for TunnelMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MobileProxyMode {
+    Direct,
+    Proxy,
+    Block,
+}
+
+impl From<ProxyMode> for MobileProxyMode {
+    fn from(v: ProxyMode) -> Self {
+        match v {
+            ProxyMode::Direct => Self::Direct,
+            ProxyMode::Proxy => Self::Proxy,
+            ProxyMode::Block => Self::Block,
+        }
+    }
+}
+
+impl From<MobileProxyMode> for ProxyMode {
+    fn from(v: MobileProxyMode) -> Self {
+        match v {
+            MobileProxyMode::Direct => ProxyMode::Direct,
+            MobileProxyMode::Proxy => ProxyMode::Proxy,
+            MobileProxyMode::Block => ProxyMode::Block,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MobileSplitRule {
+    pub id: String,
+    pub name: String,
+    pub applications: String,
+    pub action: MobileProxyMode,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MobileLicenseKeyRecord {
+    pub index: u32,
+    pub license_key: String,
+    pub activated_at: String,
+    pub duration: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MobileUpdateCheck {
+    pub action: String,
+    pub has_update: bool,
+    pub force_update: bool,
+    pub current_version: String,
+    pub required_version: String,
+    pub latest_version: String,
+    pub server_version: String,
+    pub server_download_available: bool,
+    pub message: String,
+    pub release_url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum MobileConnectionStatus {
     Offline,
     Connecting,
@@ -170,17 +235,31 @@ pub struct MobileSnapshot {
     pub speed_limit_mbs: Option<u32>,
     pub username: String,
     pub role: String,
+    pub activated_at: String,
+    pub license_key_masked: String,
+    pub license_key_full: String,
+    pub license_history: Vec<MobileLicenseKeyRecord>,
     pub expires_at: String,
     pub days_remaining: i32,
     pub bound_device_count: u32,
     pub max_device_count: u32,
     pub machine_id: String,
+    pub device_bound: bool,
+    pub unbind_remaining: u32,
+    pub unbind_quota: u32,
     pub engine: MobileTunnelEngine,
     pub tunnel_mode: MobileTunnelMode,
+    pub split_default_action: MobileProxyMode,
+    pub split_rules: Vec<MobileSplitRule>,
     pub tls_verify: bool,
     pub auto_reconnect: bool,
     pub mtu_optimize: bool,
+    pub debug_mode: bool,
     pub language: String,
+    pub saved_server: String,
+    pub saved_account: String,
+    pub remember_password: bool,
+    pub auto_login: bool,
     pub server_history: Vec<String>,
     pub app_version: String,
     pub build_hash: String,
@@ -287,17 +366,52 @@ fn to_mobile_snapshot(core: &CoreState) -> MobileSnapshot {
         speed_limit_mbs: core.profile.speed_limit_mbs,
         username: core.profile.username.clone(),
         role: core.profile.role.clone(),
+        activated_at: core.profile.activated_at.clone(),
+        license_key_masked: core.profile.license_key_masked.clone(),
+        license_key_full: core.profile.license_key_full.clone(),
+        license_history: core
+            .profile
+            .license_history
+            .iter()
+            .map(|r| MobileLicenseKeyRecord {
+                index: r.index,
+                license_key: r.license_key.clone(),
+                activated_at: r.activated_at.clone(),
+                duration: r.duration.clone(),
+            })
+            .collect(),
         expires_at: core.profile.expires_at.clone(),
         days_remaining: core.profile.days_remaining,
         bound_device_count: core.profile.bound_device_count,
         max_device_count: core.profile.max_device_count,
         machine_id: core.device.machine_id.clone(),
+        device_bound: core.device.bound,
+        unbind_remaining: core.device.unbind_remaining,
+        unbind_quota: core.device.unbind_quota,
         engine: core.settings.tunnel_engine.into(),
         tunnel_mode: core.settings.tunnel_mode.into(),
+        split_default_action: core.settings.split_default_action.into(),
+        split_rules: core
+            .settings
+            .split_rules
+            .iter()
+            .map(|r| MobileSplitRule {
+                id: r.id.clone(),
+                name: r.name.clone(),
+                applications: r.applications.clone(),
+                action: r.action.into(),
+                enabled: r.enabled,
+            })
+            .collect(),
         tls_verify: core.settings.tls_verify,
         auto_reconnect: core.settings.auto_reconnect,
         mtu_optimize: core.settings.network_optimize_mtu,
+        debug_mode: core.settings.debug_mode,
         language: core.settings.language.clone(),
+        saved_server: core.login_prefs.saved_server.clone(),
+        saved_account: core.login_prefs.saved_account.clone(),
+        remember_password: core.login_prefs.remember_password,
+        auto_login: core.login_prefs.auto_login,
         server_history: core.login_prefs.server_history.clone(),
         app_version: APP_VERSION_TAG.to_string(),
         build_hash: BUILD_HASH.to_string(),
@@ -467,6 +581,7 @@ impl StannumMobileClient {
         account: String,
         password: String,
         remember_password: bool,
+        auto_login: bool,
     ) -> Result<MobileSnapshot, MobileError> {
         let raw_server = server.trim().to_string();
         let account = account.trim().to_string();
@@ -637,7 +752,7 @@ impl StannumMobileClient {
             account,
             password,
             remember_password,
-            auto_login: false,
+            auto_login,
             agreed_terms: true,
         };
         let snap = {
@@ -749,7 +864,7 @@ impl StannumMobileClient {
         Ok(())
     }
 
-    pub fn logout(&self) -> Result<MobileSnapshot, MobileError> {
+    pub fn logout(&self, clear_saved_password: bool) -> Result<MobileSnapshot, MobileError> {
         let _ = self.disconnect();
         let logout_ctx = {
             let mut sess = self.session.lock().map_err(|_| MobileError::StateError {
@@ -784,11 +899,143 @@ impl StannumMobileClient {
         }
         let snap = {
             let mut core = self.lock_core()?;
-            core.logout(false);
+            core.logout(clear_saved_password);
             to_mobile_snapshot(&core)
         };
         self.emit_snapshot(snap.clone());
         Ok(snap)
+    }
+
+    pub fn change_password(&self, new_password: String) -> Result<(), MobileError> {
+        if new_password.len() < 8
+            || !new_password.chars().any(|c| c.is_ascii_alphabetic())
+            || !new_password.chars().any(|c| c.is_ascii_digit())
+        {
+            return Err(MobileError::InvalidInput {
+                detail: "新密码需至少 8 位且同时包含字母与数字".to_string(),
+            });
+        }
+        let body = ChangePasswordBody {
+            current_password: String::new(),
+            new_password: new_password.clone(),
+            confirm_password: new_password,
+        };
+        let _: serde_json::Value =
+            self.api_write_required("POST", "/api/v1/auth/password", Some(&body))?;
+        Ok(())
+    }
+
+    pub fn unbind_device(&self) -> Result<MobileSnapshot, MobileError> {
+        let res: UnbindResultDto = self
+            .api_write_required::<serde_json::Value, UnbindResultDto>(
+                "POST",
+                "/api/v1/devices/unbind",
+                None,
+            )?;
+        let _ = self.disconnect();
+        let snap = {
+            let mut core = self.lock_core()?;
+            core.apply_remote_unbind(res.unbind_remaining, res.unbind_quota);
+            to_mobile_snapshot(&core)
+        };
+        self.emit_snapshot(snap.clone());
+        Ok(snap)
+    }
+
+    pub fn check_update(
+        &self,
+        server_override: Option<String>,
+    ) -> Result<MobileUpdateCheck, MobileError> {
+        let raw_server = server_override
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or_else(|| {
+                self.session
+                    .lock()
+                    .ok()
+                    .and_then(|s| s.server_addr.clone())
+            })
+            .or_else(|| {
+                self.core
+                    .lock()
+                    .ok()
+                    .map(|c| c.login_prefs.saved_server.clone())
+                    .filter(|s| !s.trim().is_empty())
+            })
+            .ok_or_else(|| MobileError::InvalidInput {
+                detail: "请先输入或登录服务器".to_string(),
+            })?;
+        let server = normalize_server_address(&raw_server);
+        let (tls_policy, machine_id) = {
+            let core = self.lock_core()?;
+            (
+                build_tls_policy(&core, &server)?,
+                core.device.machine_id.clone(),
+            )
+        };
+        let info = self
+            .rt
+            .block_on(fetch_server_update_version(
+                &server,
+                &tls_policy,
+                APP_VERSION_TAG,
+                &machine_id,
+            ))
+            .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+
+        let required = if info.required_client_version.trim().is_empty() {
+            info.latest_client_version.clone()
+        } else {
+            info.required_client_version.clone()
+        };
+        let cmp = compare_versions(&required, APP_VERSION_TAG);
+        let (action, has_update, force_update, message) = match cmp {
+            Some(Ordering::Greater) => (
+                "upgrade".to_string(),
+                true,
+                true,
+                format!("检测到服务端要求版本 {required}，当前为 {APP_VERSION_TAG}，请下载更新"),
+            ),
+            Some(Ordering::Less) => (
+                "downgrade".to_string(),
+                true,
+                true,
+                format!("服务端当前要求版本 {required}，低于客户端 {APP_VERSION_TAG}"),
+            ),
+            Some(Ordering::Equal) => (
+                "none".to_string(),
+                false,
+                false,
+                format!("当前已是最新且兼容的版本（{APP_VERSION_TAG}）"),
+            ),
+            None => (
+                "none".to_string(),
+                false,
+                false,
+                format!("无法比较版本（服务端 {required} / 客户端 {APP_VERSION_TAG}）"),
+            ),
+        };
+        let target = if required.trim().is_empty() {
+            info.latest_client_version.clone()
+        } else {
+            required.clone()
+        };
+        Ok(MobileUpdateCheck {
+            action,
+            has_update,
+            force_update,
+            current_version: APP_VERSION_TAG.to_string(),
+            required_version: required,
+            latest_version: info.latest_client_version,
+            server_version: info.server_version,
+            server_download_available: info.download_available,
+            message,
+            release_url: format!(
+                "https://github.com/HuMoLix/StannumSSLVPN/releases/tag/{target}"
+            ),
+        })
     }
 
     /// Stage 1 for Android `VpnService`: dials the encrypted gateway and returns assigned
@@ -815,7 +1062,9 @@ impl StannumMobileClient {
             (snap.0, snap.1, snap.2)
         };
 
-        self.emit_stage("building_tunnel", "正在建立加密隧道");
+        self.emit_stage("checking_adapter", "正在检查虚拟网卡");
+        self.emit_stage("fetching_config", "正在获取配置");
+        self.emit_stage("building_tunnel", "正在建立隧道");
         let dial_cfg = TunnelDialConfig {
             server: creds.server.clone(),
             username: creds.username.clone(),
@@ -865,7 +1114,7 @@ impl StannumMobileClient {
             .ok_or_else(|| MobileError::StateError {
                 detail: "没有待接管的隧道握手会话".to_string(),
             })?;
-        self.emit_stage("configuring_adapter", "正在配置虚拟网卡");
+        self.emit_stage("configuring_adapter", "正在配置网卡");
         let (ev_tx, mut ev_rx) = mpsc::channel::<TunnelEvent>(128);
         let handle = self
             .rt
@@ -901,7 +1150,7 @@ impl StannumMobileClient {
                         });
                         if let (Some(s), Ok(l)) = (snap, listener_ref.lock()) {
                             if let Some(cb) = l.as_ref() {
-                                cb.on_stage(String::new(), String::new());
+                                cb.on_stage("connected".to_string(), "成功连接".to_string());
                                 cb.on_snapshot(s);
                             }
                         }
@@ -1099,6 +1348,168 @@ impl StannumMobileClient {
         if let Ok(mut sess) = self.session.lock() {
             sess.pending_certs.remove(&key);
         }
+    }
+
+    pub fn set_debug_mode(&self, enabled: bool) -> Result<MobileSnapshot, MobileError> {
+        let snap = {
+            let mut core = self.lock_core()?;
+            let mut next = core.settings.clone();
+            next.debug_mode = enabled;
+            core.update_settings(next)
+                .map_err(|e| MobileError::InvalidInput { detail: e })?;
+            to_mobile_snapshot(&core)
+        };
+        self.emit_snapshot(snap.clone());
+        Ok(snap)
+    }
+
+    pub fn update_split_rules(
+        &self,
+        default_action: MobileProxyMode,
+        rules: Vec<MobileSplitRule>,
+    ) -> Result<MobileSnapshot, MobileError> {
+        let snap = {
+            let mut core = self.lock_core()?;
+            let mut next = core.settings.clone();
+            next.split_default_action = default_action.into();
+            next.split_rules = rules
+                .into_iter()
+                .map(|r| AppSplitRule {
+                    id: r.id,
+                    name: r.name,
+                    applications: r.applications,
+                    action: r.action.into(),
+                    enabled: r.enabled,
+                })
+                .collect();
+            core.update_settings(next)
+                .map_err(|e| MobileError::InvalidInput { detail: e })?;
+            to_mobile_snapshot(&core)
+        };
+        self.emit_snapshot(snap.clone());
+        Ok(snap)
+    }
+
+    pub fn get_admin_snapshot(&self) -> Result<MobileAdminSnapshot, MobileError> {
+        self.fetch_admin_snapshot_impl()
+    }
+
+    pub fn admin_generate_licenses(
+        &self,
+        count: u32,
+        duration_days: u32,
+        quota_gb: u32,
+        unlimited_duration: bool,
+        unlimited_traffic: bool,
+    ) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_generate_licenses_impl(
+            count,
+            duration_days,
+            quota_gb,
+            unlimited_duration,
+            unlimited_traffic,
+        )
+    }
+
+    pub fn admin_revoke_license(&self, code: String) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_revoke_license_impl(code)
+    }
+
+    pub fn admin_delete_license(&self, code: String) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_delete_license_impl(code)
+    }
+
+    pub fn admin_edit_user(
+        &self,
+        username: String,
+        role: String,
+        days_remaining: Option<i32>,
+        new_password: Option<String>,
+        speed_limit_override_mbs: Option<i32>,
+    ) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_edit_user_impl(
+            username,
+            role,
+            days_remaining,
+            new_password,
+            speed_limit_override_mbs,
+        )
+    }
+
+    pub fn admin_get_user_detail(
+        &self,
+        username: String,
+    ) -> Result<MobileAdminUserDetail, MobileError> {
+        self.admin_get_user_detail_impl(username)
+    }
+
+    pub fn admin_revoke_user_license(
+        &self,
+        username: String,
+        code: String,
+    ) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_revoke_user_license_impl(username, code)
+    }
+
+    pub fn admin_reset_user(
+        &self,
+        username: String,
+        reset_traffic: bool,
+        reset_duration: bool,
+        reset_devices: bool,
+    ) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_reset_user_impl(username, reset_traffic, reset_duration, reset_devices)
+    }
+
+    pub fn admin_toggle_user_device_ban(
+        &self,
+        username: String,
+        device_hash: String,
+    ) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_toggle_user_device_ban_impl(username, device_hash)
+    }
+
+    pub fn admin_remove_user_device(
+        &self,
+        username: String,
+        device_hash: String,
+    ) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_remove_user_device_impl(username, device_hash)
+    }
+
+    pub fn admin_toggle_user_status(
+        &self,
+        username: String,
+    ) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_toggle_user_status_impl(username)
+    }
+
+    pub fn admin_kick_user(&self, username: String) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_kick_user_impl(username)
+    }
+
+    pub fn admin_update_dns(
+        &self,
+        dns_servers: Vec<String>,
+    ) -> Result<MobileAdminSnapshot, MobileError> {
+        self.admin_update_dns_impl(dns_servers)
+    }
+
+    pub fn admin_get_traffic_analytics(
+        &self,
+        range: String,
+    ) -> Result<MobileTrafficAnalytics, MobileError> {
+        self.admin_get_traffic_analytics_impl(range)
+    }
+
+    pub fn admin_get_behavior_audit(
+        &self,
+        username: Option<String>,
+        range: String,
+        query: Option<String>,
+        limit: u32,
+    ) -> Result<MobileBehaviorAuditResponse, MobileError> {
+        self.admin_get_behavior_audit_impl(username, range, query, limit)
     }
 
     pub fn export_logs(&self) -> Result<String, MobileError> {

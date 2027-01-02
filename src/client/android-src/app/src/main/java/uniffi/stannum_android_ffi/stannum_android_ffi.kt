@@ -787,6 +787,46 @@ internal open class UniffiVTableCallbackInterfaceMobileEventListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -815,9 +855,41 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_abort_pending_dial(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_delete_license(`ptr`: Pointer,`code`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_edit_user(`ptr`: Pointer,`username`: RustBuffer.ByValue,`role`: RustBuffer.ByValue,`daysRemaining`: RustBuffer.ByValue,`newPassword`: RustBuffer.ByValue,`speedLimitOverrideMbs`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_generate_licenses(`ptr`: Pointer,`count`: Int,`durationDays`: Int,`quotaGb`: Int,`unlimitedDuration`: Byte,`unlimitedTraffic`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_get_behavior_audit(`ptr`: Pointer,`username`: RustBuffer.ByValue,`range`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_get_traffic_analytics(`ptr`: Pointer,`range`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_get_user_detail(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_kick_user(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_remove_user_device(`ptr`: Pointer,`username`: RustBuffer.ByValue,`deviceHash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_reset_user(`ptr`: Pointer,`username`: RustBuffer.ByValue,`resetTraffic`: Byte,`resetDuration`: Byte,`resetDevices`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_revoke_license(`ptr`: Pointer,`code`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_revoke_user_license(`ptr`: Pointer,`username`: RustBuffer.ByValue,`code`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_toggle_user_device_ban(`ptr`: Pointer,`username`: RustBuffer.ByValue,`deviceHash`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_toggle_user_status(`ptr`: Pointer,`username`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_update_dns(`ptr`: Pointer,`dnsServers`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_app_version_tag(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_attach_tun_fd(`ptr`: Pointer,`rawFd`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_change_password(`ptr`: Pointer,`newPassword`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_check_update(`ptr`: Pointer,`serverOverride`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_dial_tunnel(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -825,13 +897,15 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_export_logs(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_get_admin_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_get_pending_cert_challenge(`ptr`: Pointer,`server`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_get_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_login(`ptr`: Pointer,`server`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`rememberPassword`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_login(`ptr`: Pointer,`server`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`rememberPassword`: Byte,`autoLogin`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_logout(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_logout(`ptr`: Pointer,`clearSavedPassword`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_probe_server(`ptr`: Pointer,`server`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -841,11 +915,17 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_remove_server_history(`ptr`: Pointer,`host`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_set_debug_mode(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_set_listener(`ptr`: Pointer,`listener`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_trust_server_certificate(`ptr`: Pointer,`server`: RustBuffer.ByValue,`expectedSpkiSha256`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_unbind_device(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_update_settings(`ptr`: Pointer,`engine`: RustBuffer.ByValue,`tunnelMode`: RustBuffer.ByValue,`tlsVerify`: Byte,`autoReconnect`: Byte,`mtuOptimize`: Byte,`language`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_update_split_rules(`ptr`: Pointer,`defaultAction`: RustBuffer.ByValue,`rules`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_init_callback_vtable_mobileeventlistener(`vtable`: UniffiVTableCallbackInterfaceMobileEventListener,
     ): Unit
@@ -963,15 +1043,49 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_abort_pending_dial(
     ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_delete_license(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_edit_user(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_generate_licenses(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_get_behavior_audit(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_get_traffic_analytics(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_get_user_detail(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_kick_user(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_remove_user_device(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_reset_user(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_revoke_license(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_revoke_user_license(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_toggle_user_device_ban(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_toggle_user_status(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_update_dns(
+    ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_app_version_tag(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_attach_tun_fd(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_change_password(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_check_update(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_dial_tunnel(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_disconnect(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_export_logs(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_get_admin_snapshot(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_get_pending_cert_challenge(
     ): Short
@@ -989,11 +1103,17 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_remove_server_history(
     ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_set_debug_mode(
+    ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_set_listener(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_trust_server_certificate(
     ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_unbind_device(
+    ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_update_settings(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_update_split_rules(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_constructor_stannummobileclient_new(
     ): Short
@@ -1023,10 +1143,58 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_abort_pending_dial() != 8262.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_delete_license() != 7871.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_edit_user() != 51544.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_generate_licenses() != 61811.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_get_behavior_audit() != 32637.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_get_traffic_analytics() != 42305.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_get_user_detail() != 14507.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_kick_user() != 22194.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_remove_user_device() != 49556.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_reset_user() != 21676.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_revoke_license() != 49756.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_revoke_user_license() != 27782.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_toggle_user_device_ban() != 49729.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_toggle_user_status() != 42120.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_admin_update_dns() != 60442.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_app_version_tag() != 26721.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_attach_tun_fd() != 3821.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_change_password() != 32139.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_check_update() != 12954.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_dial_tunnel() != 42054.toShort()) {
@@ -1038,16 +1206,19 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_export_logs() != 9198.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_get_admin_snapshot() != 57044.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_get_pending_cert_challenge() != 1781.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_get_snapshot() != 37814.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_login() != 40603.toShort()) {
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_login() != 34707.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_logout() != 28179.toShort()) {
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_logout() != 5883.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_probe_server() != 23961.toShort()) {
@@ -1062,13 +1233,22 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_remove_server_history() != 38331.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_set_debug_mode() != 62222.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_set_listener() != 145.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_trust_server_certificate() != 46417.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_unbind_device() != 39414.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_update_settings() != 21718.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_update_split_rules() != 10313.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_stannum_android_ffi_checksum_constructor_stannummobileclient_new() != 10210.toShort()) {
@@ -1537,6 +1717,34 @@ public interface StannumMobileClientInterface {
     
     fun `abortPendingDial`()
     
+    fun `adminDeleteLicense`(`code`: kotlin.String): MobileAdminSnapshot
+    
+    fun `adminEditUser`(`username`: kotlin.String, `role`: kotlin.String, `daysRemaining`: kotlin.Int?, `newPassword`: kotlin.String?, `speedLimitOverrideMbs`: kotlin.Int?): MobileAdminSnapshot
+    
+    fun `adminGenerateLicenses`(`count`: kotlin.UInt, `durationDays`: kotlin.UInt, `quotaGb`: kotlin.UInt, `unlimitedDuration`: kotlin.Boolean, `unlimitedTraffic`: kotlin.Boolean): MobileAdminSnapshot
+    
+    fun `adminGetBehaviorAudit`(`username`: kotlin.String?, `range`: kotlin.String, `query`: kotlin.String?, `limit`: kotlin.UInt): MobileBehaviorAuditResponse
+    
+    fun `adminGetTrafficAnalytics`(`range`: kotlin.String): MobileTrafficAnalytics
+    
+    fun `adminGetUserDetail`(`username`: kotlin.String): MobileAdminUserDetail
+    
+    fun `adminKickUser`(`username`: kotlin.String): MobileAdminSnapshot
+    
+    fun `adminRemoveUserDevice`(`username`: kotlin.String, `deviceHash`: kotlin.String): MobileAdminSnapshot
+    
+    fun `adminResetUser`(`username`: kotlin.String, `resetTraffic`: kotlin.Boolean, `resetDuration`: kotlin.Boolean, `resetDevices`: kotlin.Boolean): MobileAdminSnapshot
+    
+    fun `adminRevokeLicense`(`code`: kotlin.String): MobileAdminSnapshot
+    
+    fun `adminRevokeUserLicense`(`username`: kotlin.String, `code`: kotlin.String): MobileAdminSnapshot
+    
+    fun `adminToggleUserDeviceBan`(`username`: kotlin.String, `deviceHash`: kotlin.String): MobileAdminSnapshot
+    
+    fun `adminToggleUserStatus`(`username`: kotlin.String): MobileAdminSnapshot
+    
+    fun `adminUpdateDns`(`dnsServers`: List<kotlin.String>): MobileAdminSnapshot
+    
     fun `appVersionTag`(): kotlin.String
     
     /**
@@ -1544,6 +1752,10 @@ public interface StannumMobileClientInterface {
      * `ParcelFileDescriptor.detachFd()` into the shared `stannum-core` packet pump.
      */
     fun `attachTunFd`(`rawFd`: kotlin.Int): MobileSnapshot
+    
+    fun `changePassword`(`newPassword`: kotlin.String)
+    
+    fun `checkUpdate`(`serverOverride`: kotlin.String?): MobileUpdateCheck
     
     /**
      * Stage 1 for Android `VpnService`: dials the encrypted gateway and returns assigned
@@ -1555,13 +1767,15 @@ public interface StannumMobileClientInterface {
     
     fun `exportLogs`(): kotlin.String
     
+    fun `getAdminSnapshot`(): MobileAdminSnapshot
+    
     fun `getPendingCertChallenge`(`server`: kotlin.String): MobileCertChallenge?
     
     fun `getSnapshot`(): MobileSnapshot
     
-    fun `login`(`server`: kotlin.String, `account`: kotlin.String, `password`: kotlin.String, `rememberPassword`: kotlin.Boolean): MobileSnapshot
+    fun `login`(`server`: kotlin.String, `account`: kotlin.String, `password`: kotlin.String, `rememberPassword`: kotlin.Boolean, `autoLogin`: kotlin.Boolean): MobileSnapshot
     
-    fun `logout`(): MobileSnapshot
+    fun `logout`(`clearSavedPassword`: kotlin.Boolean): MobileSnapshot
     
     fun `probeServer`(`server`: kotlin.String): MobileServerCheck
     
@@ -1571,11 +1785,17 @@ public interface StannumMobileClientInterface {
     
     fun `removeServerHistory`(`host`: kotlin.String): MobileSnapshot
     
+    fun `setDebugMode`(`enabled`: kotlin.Boolean): MobileSnapshot
+    
     fun `setListener`(`listener`: MobileEventListener?)
     
     fun `trustServerCertificate`(`server`: kotlin.String, `expectedSpkiSha256`: kotlin.String): MobileSnapshot
     
+    fun `unbindDevice`(): MobileSnapshot
+    
     fun `updateSettings`(`engine`: MobileTunnelEngine, `tunnelMode`: MobileTunnelMode, `tlsVerify`: kotlin.Boolean, `autoReconnect`: kotlin.Boolean, `mtuOptimize`: kotlin.Boolean, `language`: kotlin.String): MobileSnapshot
+    
+    fun `updateSplitRules`(`defaultAction`: MobileProxyMode, `rules`: List<MobileSplitRule>): MobileSnapshot
     
     companion object
 }
@@ -1679,6 +1899,188 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     
     
 
+    
+    @Throws(MobileException::class)override fun `adminDeleteLicense`(`code`: kotlin.String): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_delete_license(
+        it, FfiConverterString.lower(`code`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminEditUser`(`username`: kotlin.String, `role`: kotlin.String, `daysRemaining`: kotlin.Int?, `newPassword`: kotlin.String?, `speedLimitOverrideMbs`: kotlin.Int?): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_edit_user(
+        it, FfiConverterString.lower(`username`),FfiConverterString.lower(`role`),FfiConverterOptionalInt.lower(`daysRemaining`),FfiConverterOptionalString.lower(`newPassword`),FfiConverterOptionalInt.lower(`speedLimitOverrideMbs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminGenerateLicenses`(`count`: kotlin.UInt, `durationDays`: kotlin.UInt, `quotaGb`: kotlin.UInt, `unlimitedDuration`: kotlin.Boolean, `unlimitedTraffic`: kotlin.Boolean): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_generate_licenses(
+        it, FfiConverterUInt.lower(`count`),FfiConverterUInt.lower(`durationDays`),FfiConverterUInt.lower(`quotaGb`),FfiConverterBoolean.lower(`unlimitedDuration`),FfiConverterBoolean.lower(`unlimitedTraffic`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminGetBehaviorAudit`(`username`: kotlin.String?, `range`: kotlin.String, `query`: kotlin.String?, `limit`: kotlin.UInt): MobileBehaviorAuditResponse {
+            return FfiConverterTypeMobileBehaviorAuditResponse.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_get_behavior_audit(
+        it, FfiConverterOptionalString.lower(`username`),FfiConverterString.lower(`range`),FfiConverterOptionalString.lower(`query`),FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminGetTrafficAnalytics`(`range`: kotlin.String): MobileTrafficAnalytics {
+            return FfiConverterTypeMobileTrafficAnalytics.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_get_traffic_analytics(
+        it, FfiConverterString.lower(`range`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminGetUserDetail`(`username`: kotlin.String): MobileAdminUserDetail {
+            return FfiConverterTypeMobileAdminUserDetail.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_get_user_detail(
+        it, FfiConverterString.lower(`username`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminKickUser`(`username`: kotlin.String): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_kick_user(
+        it, FfiConverterString.lower(`username`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminRemoveUserDevice`(`username`: kotlin.String, `deviceHash`: kotlin.String): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_remove_user_device(
+        it, FfiConverterString.lower(`username`),FfiConverterString.lower(`deviceHash`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminResetUser`(`username`: kotlin.String, `resetTraffic`: kotlin.Boolean, `resetDuration`: kotlin.Boolean, `resetDevices`: kotlin.Boolean): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_reset_user(
+        it, FfiConverterString.lower(`username`),FfiConverterBoolean.lower(`resetTraffic`),FfiConverterBoolean.lower(`resetDuration`),FfiConverterBoolean.lower(`resetDevices`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminRevokeLicense`(`code`: kotlin.String): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_revoke_license(
+        it, FfiConverterString.lower(`code`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminRevokeUserLicense`(`username`: kotlin.String, `code`: kotlin.String): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_revoke_user_license(
+        it, FfiConverterString.lower(`username`),FfiConverterString.lower(`code`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminToggleUserDeviceBan`(`username`: kotlin.String, `deviceHash`: kotlin.String): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_toggle_user_device_ban(
+        it, FfiConverterString.lower(`username`),FfiConverterString.lower(`deviceHash`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminToggleUserStatus`(`username`: kotlin.String): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_toggle_user_status(
+        it, FfiConverterString.lower(`username`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `adminUpdateDns`(`dnsServers`: List<kotlin.String>): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_admin_update_dns(
+        it, FfiConverterSequenceString.lower(`dnsServers`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `appVersionTag`(): kotlin.String {
             return FfiConverterString.lift(
     callWithPointer {
@@ -1702,6 +2104,31 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_attach_tun_fd(
         it, FfiConverterInt.lower(`rawFd`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `changePassword`(`newPassword`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_change_password(
+        it, FfiConverterString.lower(`newPassword`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(MobileException::class)override fun `checkUpdate`(`serverOverride`: kotlin.String?): MobileUpdateCheck {
+            return FfiConverterTypeMobileUpdateCheck.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_check_update(
+        it, FfiConverterOptionalString.lower(`serverOverride`),_status)
 }
     }
     )
@@ -1750,6 +2177,19 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     }
     
 
+    
+    @Throws(MobileException::class)override fun `getAdminSnapshot`(): MobileAdminSnapshot {
+            return FfiConverterTypeMobileAdminSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_get_admin_snapshot(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
     override fun `getPendingCertChallenge`(`server`: kotlin.String): MobileCertChallenge? {
             return FfiConverterOptionalTypeMobileCertChallenge.lift(
     callWithPointer {
@@ -1775,12 +2215,12 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     
 
     
-    @Throws(MobileException::class)override fun `login`(`server`: kotlin.String, `account`: kotlin.String, `password`: kotlin.String, `rememberPassword`: kotlin.Boolean): MobileSnapshot {
+    @Throws(MobileException::class)override fun `login`(`server`: kotlin.String, `account`: kotlin.String, `password`: kotlin.String, `rememberPassword`: kotlin.Boolean, `autoLogin`: kotlin.Boolean): MobileSnapshot {
             return FfiConverterTypeMobileSnapshot.lift(
     callWithPointer {
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_login(
-        it, FfiConverterString.lower(`server`),FfiConverterString.lower(`account`),FfiConverterString.lower(`password`),FfiConverterBoolean.lower(`rememberPassword`),_status)
+        it, FfiConverterString.lower(`server`),FfiConverterString.lower(`account`),FfiConverterString.lower(`password`),FfiConverterBoolean.lower(`rememberPassword`),FfiConverterBoolean.lower(`autoLogin`),_status)
 }
     }
     )
@@ -1788,12 +2228,12 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     
 
     
-    @Throws(MobileException::class)override fun `logout`(): MobileSnapshot {
+    @Throws(MobileException::class)override fun `logout`(`clearSavedPassword`: kotlin.Boolean): MobileSnapshot {
             return FfiConverterTypeMobileSnapshot.lift(
     callWithPointer {
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_logout(
-        it, _status)
+        it, FfiConverterBoolean.lower(`clearSavedPassword`),_status)
 }
     }
     )
@@ -1848,6 +2288,19 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     }
     
 
+    
+    @Throws(MobileException::class)override fun `setDebugMode`(`enabled`: kotlin.Boolean): MobileSnapshot {
+            return FfiConverterTypeMobileSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_set_debug_mode(
+        it, FfiConverterBoolean.lower(`enabled`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `setListener`(`listener`: MobileEventListener?)
         = 
     callWithPointer {
@@ -1873,12 +2326,38 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     
 
     
+    @Throws(MobileException::class)override fun `unbindDevice`(): MobileSnapshot {
+            return FfiConverterTypeMobileSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_unbind_device(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(MobileException::class)override fun `updateSettings`(`engine`: MobileTunnelEngine, `tunnelMode`: MobileTunnelMode, `tlsVerify`: kotlin.Boolean, `autoReconnect`: kotlin.Boolean, `mtuOptimize`: kotlin.Boolean, `language`: kotlin.String): MobileSnapshot {
             return FfiConverterTypeMobileSnapshot.lift(
     callWithPointer {
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_update_settings(
         it, FfiConverterTypeMobileTunnelEngine.lower(`engine`),FfiConverterTypeMobileTunnelMode.lower(`tunnelMode`),FfiConverterBoolean.lower(`tlsVerify`),FfiConverterBoolean.lower(`autoReconnect`),FfiConverterBoolean.lower(`mtuOptimize`),FfiConverterString.lower(`language`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `updateSplitRules`(`defaultAction`: MobileProxyMode, `rules`: List<MobileSplitRule>): MobileSnapshot {
+            return FfiConverterTypeMobileSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_update_split_rules(
+        it, FfiConverterTypeMobileProxyMode.lower(`defaultAction`),FfiConverterSequenceTypeMobileSplitRule.lower(`rules`),_status)
 }
     }
     )
@@ -1918,6 +2397,414 @@ public object FfiConverterTypeStannumMobileClient: FfiConverter<StannumMobileCli
         // The Rust code always expects pointers written as 8 bytes,
         // and will fail to compile if they don't fit.
         buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
+
+data class MobileAdminAuditEntry (
+    var `id`: kotlin.String, 
+    var `time`: kotlin.String, 
+    var `operator`: kotlin.String, 
+    var `action`: kotlin.String, 
+    var `target`: kotlin.String, 
+    var `detail`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileAdminAuditEntry: FfiConverterRustBuffer<MobileAdminAuditEntry> {
+    override fun read(buf: ByteBuffer): MobileAdminAuditEntry {
+        return MobileAdminAuditEntry(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileAdminAuditEntry) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`time`) +
+            FfiConverterString.allocationSize(value.`operator`) +
+            FfiConverterString.allocationSize(value.`action`) +
+            FfiConverterString.allocationSize(value.`target`) +
+            FfiConverterString.allocationSize(value.`detail`)
+    )
+
+    override fun write(value: MobileAdminAuditEntry, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`time`, buf)
+            FfiConverterString.write(value.`operator`, buf)
+            FfiConverterString.write(value.`action`, buf)
+            FfiConverterString.write(value.`target`, buf)
+            FfiConverterString.write(value.`detail`, buf)
+    }
+}
+
+
+
+data class MobileAdminLicenseItem (
+    var `code`: kotlin.String, 
+    var `durationDays`: kotlin.UInt, 
+    var `quotaGb`: kotlin.UInt, 
+    var `unlimitedDuration`: kotlin.Boolean, 
+    var `unlimitedTraffic`: kotlin.Boolean, 
+    var `status`: MobileAdminLicenseStatus, 
+    var `usedBy`: kotlin.String?, 
+    var `usedAt`: kotlin.String?, 
+    var `revokedAt`: kotlin.String?, 
+    var `createdAt`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileAdminLicenseItem: FfiConverterRustBuffer<MobileAdminLicenseItem> {
+    override fun read(buf: ByteBuffer): MobileAdminLicenseItem {
+        return MobileAdminLicenseItem(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeMobileAdminLicenseStatus.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileAdminLicenseItem) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterUInt.allocationSize(value.`durationDays`) +
+            FfiConverterUInt.allocationSize(value.`quotaGb`) +
+            FfiConverterBoolean.allocationSize(value.`unlimitedDuration`) +
+            FfiConverterBoolean.allocationSize(value.`unlimitedTraffic`) +
+            FfiConverterTypeMobileAdminLicenseStatus.allocationSize(value.`status`) +
+            FfiConverterOptionalString.allocationSize(value.`usedBy`) +
+            FfiConverterOptionalString.allocationSize(value.`usedAt`) +
+            FfiConverterOptionalString.allocationSize(value.`revokedAt`) +
+            FfiConverterString.allocationSize(value.`createdAt`)
+    )
+
+    override fun write(value: MobileAdminLicenseItem, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterUInt.write(value.`durationDays`, buf)
+            FfiConverterUInt.write(value.`quotaGb`, buf)
+            FfiConverterBoolean.write(value.`unlimitedDuration`, buf)
+            FfiConverterBoolean.write(value.`unlimitedTraffic`, buf)
+            FfiConverterTypeMobileAdminLicenseStatus.write(value.`status`, buf)
+            FfiConverterOptionalString.write(value.`usedBy`, buf)
+            FfiConverterOptionalString.write(value.`usedAt`, buf)
+            FfiConverterOptionalString.write(value.`revokedAt`, buf)
+            FfiConverterString.write(value.`createdAt`, buf)
+    }
+}
+
+
+
+data class MobileAdminSnapshot (
+    var `operator`: kotlin.String, 
+    var `operatorRole`: kotlin.String, 
+    var `licenses`: List<MobileAdminLicenseItem>, 
+    var `users`: List<MobileAdminUserItem>, 
+    var `system`: MobileAdminSystemInfo, 
+    var `auditLogs`: List<MobileAdminAuditEntry>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileAdminSnapshot: FfiConverterRustBuffer<MobileAdminSnapshot> {
+    override fun read(buf: ByteBuffer): MobileAdminSnapshot {
+        return MobileAdminSnapshot(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeMobileAdminLicenseItem.read(buf),
+            FfiConverterSequenceTypeMobileAdminUserItem.read(buf),
+            FfiConverterTypeMobileAdminSystemInfo.read(buf),
+            FfiConverterSequenceTypeMobileAdminAuditEntry.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileAdminSnapshot) = (
+            FfiConverterString.allocationSize(value.`operator`) +
+            FfiConverterString.allocationSize(value.`operatorRole`) +
+            FfiConverterSequenceTypeMobileAdminLicenseItem.allocationSize(value.`licenses`) +
+            FfiConverterSequenceTypeMobileAdminUserItem.allocationSize(value.`users`) +
+            FfiConverterTypeMobileAdminSystemInfo.allocationSize(value.`system`) +
+            FfiConverterSequenceTypeMobileAdminAuditEntry.allocationSize(value.`auditLogs`)
+    )
+
+    override fun write(value: MobileAdminSnapshot, buf: ByteBuffer) {
+            FfiConverterString.write(value.`operator`, buf)
+            FfiConverterString.write(value.`operatorRole`, buf)
+            FfiConverterSequenceTypeMobileAdminLicenseItem.write(value.`licenses`, buf)
+            FfiConverterSequenceTypeMobileAdminUserItem.write(value.`users`, buf)
+            FfiConverterTypeMobileAdminSystemInfo.write(value.`system`, buf)
+            FfiConverterSequenceTypeMobileAdminAuditEntry.write(value.`auditLogs`, buf)
+    }
+}
+
+
+
+data class MobileAdminSystemInfo (
+    var `gatewayHost`: kotlin.String, 
+    var `protocol`: kotlin.String, 
+    var `uptimeSecs`: kotlin.ULong, 
+    var `cpuUsagePct`: kotlin.Double, 
+    var `memoryUsedMb`: kotlin.UInt, 
+    var `memoryTotalMb`: kotlin.UInt, 
+    var `onlineTunnels`: kotlin.UInt, 
+    var `peakTunnels`: kotlin.UInt, 
+    var `totalUpKbps`: kotlin.Double, 
+    var `totalDownKbps`: kotlin.Double, 
+    var `todayUpBytes`: kotlin.ULong, 
+    var `todayDownBytes`: kotlin.ULong, 
+    var `dnsServers`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileAdminSystemInfo: FfiConverterRustBuffer<MobileAdminSystemInfo> {
+    override fun read(buf: ByteBuffer): MobileAdminSystemInfo {
+        return MobileAdminSystemInfo(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileAdminSystemInfo) = (
+            FfiConverterString.allocationSize(value.`gatewayHost`) +
+            FfiConverterString.allocationSize(value.`protocol`) +
+            FfiConverterULong.allocationSize(value.`uptimeSecs`) +
+            FfiConverterDouble.allocationSize(value.`cpuUsagePct`) +
+            FfiConverterUInt.allocationSize(value.`memoryUsedMb`) +
+            FfiConverterUInt.allocationSize(value.`memoryTotalMb`) +
+            FfiConverterUInt.allocationSize(value.`onlineTunnels`) +
+            FfiConverterUInt.allocationSize(value.`peakTunnels`) +
+            FfiConverterDouble.allocationSize(value.`totalUpKbps`) +
+            FfiConverterDouble.allocationSize(value.`totalDownKbps`) +
+            FfiConverterULong.allocationSize(value.`todayUpBytes`) +
+            FfiConverterULong.allocationSize(value.`todayDownBytes`) +
+            FfiConverterSequenceString.allocationSize(value.`dnsServers`)
+    )
+
+    override fun write(value: MobileAdminSystemInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`gatewayHost`, buf)
+            FfiConverterString.write(value.`protocol`, buf)
+            FfiConverterULong.write(value.`uptimeSecs`, buf)
+            FfiConverterDouble.write(value.`cpuUsagePct`, buf)
+            FfiConverterUInt.write(value.`memoryUsedMb`, buf)
+            FfiConverterUInt.write(value.`memoryTotalMb`, buf)
+            FfiConverterUInt.write(value.`onlineTunnels`, buf)
+            FfiConverterUInt.write(value.`peakTunnels`, buf)
+            FfiConverterDouble.write(value.`totalUpKbps`, buf)
+            FfiConverterDouble.write(value.`totalDownKbps`, buf)
+            FfiConverterULong.write(value.`todayUpBytes`, buf)
+            FfiConverterULong.write(value.`todayDownBytes`, buf)
+            FfiConverterSequenceString.write(value.`dnsServers`, buf)
+    }
+}
+
+
+
+data class MobileAdminUserDetail (
+    var `user`: MobileAdminUserItem, 
+    var `devices`: List<MobileAdminUserDevice>, 
+    var `licenses`: List<MobileAdminLicenseItem>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileAdminUserDetail: FfiConverterRustBuffer<MobileAdminUserDetail> {
+    override fun read(buf: ByteBuffer): MobileAdminUserDetail {
+        return MobileAdminUserDetail(
+            FfiConverterTypeMobileAdminUserItem.read(buf),
+            FfiConverterSequenceTypeMobileAdminUserDevice.read(buf),
+            FfiConverterSequenceTypeMobileAdminLicenseItem.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileAdminUserDetail) = (
+            FfiConverterTypeMobileAdminUserItem.allocationSize(value.`user`) +
+            FfiConverterSequenceTypeMobileAdminUserDevice.allocationSize(value.`devices`) +
+            FfiConverterSequenceTypeMobileAdminLicenseItem.allocationSize(value.`licenses`)
+    )
+
+    override fun write(value: MobileAdminUserDetail, buf: ByteBuffer) {
+            FfiConverterTypeMobileAdminUserItem.write(value.`user`, buf)
+            FfiConverterSequenceTypeMobileAdminUserDevice.write(value.`devices`, buf)
+            FfiConverterSequenceTypeMobileAdminLicenseItem.write(value.`licenses`, buf)
+    }
+}
+
+
+
+data class MobileAdminUserDevice (
+    var `deviceName`: kotlin.String, 
+    var `loginIp`: kotlin.String, 
+    var `isActived`: kotlin.Boolean, 
+    var `isBanned`: kotlin.Boolean, 
+    var `deviceHash`: kotlin.String, 
+    var `boundAt`: kotlin.String, 
+    var `lastSeenAt`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileAdminUserDevice: FfiConverterRustBuffer<MobileAdminUserDevice> {
+    override fun read(buf: ByteBuffer): MobileAdminUserDevice {
+        return MobileAdminUserDevice(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileAdminUserDevice) = (
+            FfiConverterString.allocationSize(value.`deviceName`) +
+            FfiConverterString.allocationSize(value.`loginIp`) +
+            FfiConverterBoolean.allocationSize(value.`isActived`) +
+            FfiConverterBoolean.allocationSize(value.`isBanned`) +
+            FfiConverterString.allocationSize(value.`deviceHash`) +
+            FfiConverterString.allocationSize(value.`boundAt`) +
+            FfiConverterString.allocationSize(value.`lastSeenAt`)
+    )
+
+    override fun write(value: MobileAdminUserDevice, buf: ByteBuffer) {
+            FfiConverterString.write(value.`deviceName`, buf)
+            FfiConverterString.write(value.`loginIp`, buf)
+            FfiConverterBoolean.write(value.`isActived`, buf)
+            FfiConverterBoolean.write(value.`isBanned`, buf)
+            FfiConverterString.write(value.`deviceHash`, buf)
+            FfiConverterString.write(value.`boundAt`, buf)
+            FfiConverterString.write(value.`lastSeenAt`, buf)
+    }
+}
+
+
+
+data class MobileAdminUserItem (
+    var `username`: kotlin.String, 
+    var `role`: kotlin.String, 
+    var `banned`: kotlin.Boolean, 
+    var `online`: kotlin.Boolean, 
+    var `virtualIp`: kotlin.String, 
+    var `expiresAt`: kotlin.String, 
+    var `daysRemaining`: kotlin.Int, 
+    var `remainingBytes`: kotlin.Long, 
+    var `unlimited`: kotlin.Boolean, 
+    var `speedLimitMbs`: kotlin.UInt?, 
+    var `speedLimitOverrideMbs`: kotlin.UInt?, 
+    var `roleDefaultSpeedMbs`: kotlin.UInt?, 
+    var `unbindQuota`: kotlin.UInt, 
+    var `boundDeviceCount`: kotlin.UInt, 
+    var `maxDeviceCount`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileAdminUserItem: FfiConverterRustBuffer<MobileAdminUserItem> {
+    override fun read(buf: ByteBuffer): MobileAdminUserItem {
+        return MobileAdminUserItem(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileAdminUserItem) = (
+            FfiConverterString.allocationSize(value.`username`) +
+            FfiConverterString.allocationSize(value.`role`) +
+            FfiConverterBoolean.allocationSize(value.`banned`) +
+            FfiConverterBoolean.allocationSize(value.`online`) +
+            FfiConverterString.allocationSize(value.`virtualIp`) +
+            FfiConverterString.allocationSize(value.`expiresAt`) +
+            FfiConverterInt.allocationSize(value.`daysRemaining`) +
+            FfiConverterLong.allocationSize(value.`remainingBytes`) +
+            FfiConverterBoolean.allocationSize(value.`unlimited`) +
+            FfiConverterOptionalUInt.allocationSize(value.`speedLimitMbs`) +
+            FfiConverterOptionalUInt.allocationSize(value.`speedLimitOverrideMbs`) +
+            FfiConverterOptionalUInt.allocationSize(value.`roleDefaultSpeedMbs`) +
+            FfiConverterUInt.allocationSize(value.`unbindQuota`) +
+            FfiConverterUInt.allocationSize(value.`boundDeviceCount`) +
+            FfiConverterUInt.allocationSize(value.`maxDeviceCount`)
+    )
+
+    override fun write(value: MobileAdminUserItem, buf: ByteBuffer) {
+            FfiConverterString.write(value.`username`, buf)
+            FfiConverterString.write(value.`role`, buf)
+            FfiConverterBoolean.write(value.`banned`, buf)
+            FfiConverterBoolean.write(value.`online`, buf)
+            FfiConverterString.write(value.`virtualIp`, buf)
+            FfiConverterString.write(value.`expiresAt`, buf)
+            FfiConverterInt.write(value.`daysRemaining`, buf)
+            FfiConverterLong.write(value.`remainingBytes`, buf)
+            FfiConverterBoolean.write(value.`unlimited`, buf)
+            FfiConverterOptionalUInt.write(value.`speedLimitMbs`, buf)
+            FfiConverterOptionalUInt.write(value.`speedLimitOverrideMbs`, buf)
+            FfiConverterOptionalUInt.write(value.`roleDefaultSpeedMbs`, buf)
+            FfiConverterUInt.write(value.`unbindQuota`, buf)
+            FfiConverterUInt.write(value.`boundDeviceCount`, buf)
+            FfiConverterUInt.write(value.`maxDeviceCount`, buf)
     }
 }
 
@@ -1970,6 +2857,222 @@ public object FfiConverterTypeMobileAssignedTunnel: FfiConverterRustBuffer<Mobil
             FfiConverterUShort.write(value.`mtu`, buf)
             FfiConverterSequenceString.write(value.`routes`, buf)
             FfiConverterString.write(value.`protocolLabel`, buf)
+    }
+}
+
+
+
+data class MobileBehaviorAuditClientSummary (
+    var `username`: kotlin.String, 
+    var `machineId`: kotlin.String, 
+    var `deviceName`: kotlin.String, 
+    var `online`: kotlin.Boolean, 
+    var `totalRxBytes`: kotlin.ULong, 
+    var `totalTxBytes`: kotlin.ULong, 
+    var `clientCpuPct`: kotlin.Double, 
+    var `clientMemUsedMb`: kotlin.UInt, 
+    var `clientMemTotalMb`: kotlin.UInt, 
+    var `lastSeenUnix`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileBehaviorAuditClientSummary: FfiConverterRustBuffer<MobileBehaviorAuditClientSummary> {
+    override fun read(buf: ByteBuffer): MobileBehaviorAuditClientSummary {
+        return MobileBehaviorAuditClientSummary(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileBehaviorAuditClientSummary) = (
+            FfiConverterString.allocationSize(value.`username`) +
+            FfiConverterString.allocationSize(value.`machineId`) +
+            FfiConverterString.allocationSize(value.`deviceName`) +
+            FfiConverterBoolean.allocationSize(value.`online`) +
+            FfiConverterULong.allocationSize(value.`totalRxBytes`) +
+            FfiConverterULong.allocationSize(value.`totalTxBytes`) +
+            FfiConverterDouble.allocationSize(value.`clientCpuPct`) +
+            FfiConverterUInt.allocationSize(value.`clientMemUsedMb`) +
+            FfiConverterUInt.allocationSize(value.`clientMemTotalMb`) +
+            FfiConverterULong.allocationSize(value.`lastSeenUnix`)
+    )
+
+    override fun write(value: MobileBehaviorAuditClientSummary, buf: ByteBuffer) {
+            FfiConverterString.write(value.`username`, buf)
+            FfiConverterString.write(value.`machineId`, buf)
+            FfiConverterString.write(value.`deviceName`, buf)
+            FfiConverterBoolean.write(value.`online`, buf)
+            FfiConverterULong.write(value.`totalRxBytes`, buf)
+            FfiConverterULong.write(value.`totalTxBytes`, buf)
+            FfiConverterDouble.write(value.`clientCpuPct`, buf)
+            FfiConverterUInt.write(value.`clientMemUsedMb`, buf)
+            FfiConverterUInt.write(value.`clientMemTotalMb`, buf)
+            FfiConverterULong.write(value.`lastSeenUnix`, buf)
+    }
+}
+
+
+
+data class MobileBehaviorAuditItem (
+    var `id`: kotlin.Long, 
+    var `tsUnix`: kotlin.ULong, 
+    var `timeText`: kotlin.String, 
+    var `username`: kotlin.String, 
+    var `machineId`: kotlin.String, 
+    var `deviceName`: kotlin.String, 
+    var `appName`: kotlin.String, 
+    var `pid`: kotlin.UInt, 
+    var `protocol`: kotlin.String, 
+    var `srcIp`: kotlin.String, 
+    var `dstIp`: kotlin.String, 
+    var `rxBytes`: kotlin.ULong, 
+    var `txBytes`: kotlin.ULong, 
+    var `cpuPct`: kotlin.Double, 
+    var `memMb`: kotlin.UInt, 
+    var `clientCpuPct`: kotlin.Double, 
+    var `clientMemUsedMb`: kotlin.UInt, 
+    var `clientMemTotalMb`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileBehaviorAuditItem: FfiConverterRustBuffer<MobileBehaviorAuditItem> {
+    override fun read(buf: ByteBuffer): MobileBehaviorAuditItem {
+        return MobileBehaviorAuditItem(
+            FfiConverterLong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileBehaviorAuditItem) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterULong.allocationSize(value.`tsUnix`) +
+            FfiConverterString.allocationSize(value.`timeText`) +
+            FfiConverterString.allocationSize(value.`username`) +
+            FfiConverterString.allocationSize(value.`machineId`) +
+            FfiConverterString.allocationSize(value.`deviceName`) +
+            FfiConverterString.allocationSize(value.`appName`) +
+            FfiConverterUInt.allocationSize(value.`pid`) +
+            FfiConverterString.allocationSize(value.`protocol`) +
+            FfiConverterString.allocationSize(value.`srcIp`) +
+            FfiConverterString.allocationSize(value.`dstIp`) +
+            FfiConverterULong.allocationSize(value.`rxBytes`) +
+            FfiConverterULong.allocationSize(value.`txBytes`) +
+            FfiConverterDouble.allocationSize(value.`cpuPct`) +
+            FfiConverterUInt.allocationSize(value.`memMb`) +
+            FfiConverterDouble.allocationSize(value.`clientCpuPct`) +
+            FfiConverterUInt.allocationSize(value.`clientMemUsedMb`) +
+            FfiConverterUInt.allocationSize(value.`clientMemTotalMb`)
+    )
+
+    override fun write(value: MobileBehaviorAuditItem, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterULong.write(value.`tsUnix`, buf)
+            FfiConverterString.write(value.`timeText`, buf)
+            FfiConverterString.write(value.`username`, buf)
+            FfiConverterString.write(value.`machineId`, buf)
+            FfiConverterString.write(value.`deviceName`, buf)
+            FfiConverterString.write(value.`appName`, buf)
+            FfiConverterUInt.write(value.`pid`, buf)
+            FfiConverterString.write(value.`protocol`, buf)
+            FfiConverterString.write(value.`srcIp`, buf)
+            FfiConverterString.write(value.`dstIp`, buf)
+            FfiConverterULong.write(value.`rxBytes`, buf)
+            FfiConverterULong.write(value.`txBytes`, buf)
+            FfiConverterDouble.write(value.`cpuPct`, buf)
+            FfiConverterUInt.write(value.`memMb`, buf)
+            FfiConverterDouble.write(value.`clientCpuPct`, buf)
+            FfiConverterUInt.write(value.`clientMemUsedMb`, buf)
+            FfiConverterUInt.write(value.`clientMemTotalMb`, buf)
+    }
+}
+
+
+
+data class MobileBehaviorAuditResponse (
+    var `range`: kotlin.String, 
+    var `totalRecords`: kotlin.ULong, 
+    var `totalRxBytes`: kotlin.ULong, 
+    var `totalTxBytes`: kotlin.ULong, 
+    var `avgCpuPct`: kotlin.Double, 
+    var `avgMemMb`: kotlin.UInt, 
+    var `clients`: List<MobileBehaviorAuditClientSummary>, 
+    var `records`: List<MobileBehaviorAuditItem>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileBehaviorAuditResponse: FfiConverterRustBuffer<MobileBehaviorAuditResponse> {
+    override fun read(buf: ByteBuffer): MobileBehaviorAuditResponse {
+        return MobileBehaviorAuditResponse(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypeMobileBehaviorAuditClientSummary.read(buf),
+            FfiConverterSequenceTypeMobileBehaviorAuditItem.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileBehaviorAuditResponse) = (
+            FfiConverterString.allocationSize(value.`range`) +
+            FfiConverterULong.allocationSize(value.`totalRecords`) +
+            FfiConverterULong.allocationSize(value.`totalRxBytes`) +
+            FfiConverterULong.allocationSize(value.`totalTxBytes`) +
+            FfiConverterDouble.allocationSize(value.`avgCpuPct`) +
+            FfiConverterUInt.allocationSize(value.`avgMemMb`) +
+            FfiConverterSequenceTypeMobileBehaviorAuditClientSummary.allocationSize(value.`clients`) +
+            FfiConverterSequenceTypeMobileBehaviorAuditItem.allocationSize(value.`records`)
+    )
+
+    override fun write(value: MobileBehaviorAuditResponse, buf: ByteBuffer) {
+            FfiConverterString.write(value.`range`, buf)
+            FfiConverterULong.write(value.`totalRecords`, buf)
+            FfiConverterULong.write(value.`totalRxBytes`, buf)
+            FfiConverterULong.write(value.`totalTxBytes`, buf)
+            FfiConverterDouble.write(value.`avgCpuPct`, buf)
+            FfiConverterUInt.write(value.`avgMemMb`, buf)
+            FfiConverterSequenceTypeMobileBehaviorAuditClientSummary.write(value.`clients`, buf)
+            FfiConverterSequenceTypeMobileBehaviorAuditItem.write(value.`records`, buf)
     }
 }
 
@@ -2034,6 +3137,98 @@ public object FfiConverterTypeMobileCertChallenge: FfiConverterRustBuffer<Mobile
             FfiConverterString.write(value.`certSha256`, buf)
             FfiConverterString.write(value.`spkiSha256`, buf)
             FfiConverterString.write(value.`fingerprintDisplay`, buf)
+    }
+}
+
+
+
+data class MobileClientTrafficShare (
+    var `username`: kotlin.String, 
+    var `machineId`: kotlin.String, 
+    var `deviceName`: kotlin.String, 
+    var `rxBytes`: kotlin.ULong, 
+    var `txBytes`: kotlin.ULong, 
+    var `totalBytes`: kotlin.ULong, 
+    var `sharePct`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileClientTrafficShare: FfiConverterRustBuffer<MobileClientTrafficShare> {
+    override fun read(buf: ByteBuffer): MobileClientTrafficShare {
+        return MobileClientTrafficShare(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileClientTrafficShare) = (
+            FfiConverterString.allocationSize(value.`username`) +
+            FfiConverterString.allocationSize(value.`machineId`) +
+            FfiConverterString.allocationSize(value.`deviceName`) +
+            FfiConverterULong.allocationSize(value.`rxBytes`) +
+            FfiConverterULong.allocationSize(value.`txBytes`) +
+            FfiConverterULong.allocationSize(value.`totalBytes`) +
+            FfiConverterDouble.allocationSize(value.`sharePct`)
+    )
+
+    override fun write(value: MobileClientTrafficShare, buf: ByteBuffer) {
+            FfiConverterString.write(value.`username`, buf)
+            FfiConverterString.write(value.`machineId`, buf)
+            FfiConverterString.write(value.`deviceName`, buf)
+            FfiConverterULong.write(value.`rxBytes`, buf)
+            FfiConverterULong.write(value.`txBytes`, buf)
+            FfiConverterULong.write(value.`totalBytes`, buf)
+            FfiConverterDouble.write(value.`sharePct`, buf)
+    }
+}
+
+
+
+data class MobileLicenseKeyRecord (
+    var `index`: kotlin.UInt, 
+    var `licenseKey`: kotlin.String, 
+    var `activatedAt`: kotlin.String, 
+    var `duration`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileLicenseKeyRecord: FfiConverterRustBuffer<MobileLicenseKeyRecord> {
+    override fun read(buf: ByteBuffer): MobileLicenseKeyRecord {
+        return MobileLicenseKeyRecord(
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileLicenseKeyRecord) = (
+            FfiConverterUInt.allocationSize(value.`index`) +
+            FfiConverterString.allocationSize(value.`licenseKey`) +
+            FfiConverterString.allocationSize(value.`activatedAt`) +
+            FfiConverterString.allocationSize(value.`duration`)
+    )
+
+    override fun write(value: MobileLicenseKeyRecord, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`index`, buf)
+            FfiConverterString.write(value.`licenseKey`, buf)
+            FfiConverterString.write(value.`activatedAt`, buf)
+            FfiConverterString.write(value.`duration`, buf)
     }
 }
 
@@ -2111,17 +3306,31 @@ data class MobileSnapshot (
     var `speedLimitMbs`: kotlin.UInt?, 
     var `username`: kotlin.String, 
     var `role`: kotlin.String, 
+    var `activatedAt`: kotlin.String, 
+    var `licenseKeyMasked`: kotlin.String, 
+    var `licenseKeyFull`: kotlin.String, 
+    var `licenseHistory`: List<MobileLicenseKeyRecord>, 
     var `expiresAt`: kotlin.String, 
     var `daysRemaining`: kotlin.Int, 
     var `boundDeviceCount`: kotlin.UInt, 
     var `maxDeviceCount`: kotlin.UInt, 
     var `machineId`: kotlin.String, 
+    var `deviceBound`: kotlin.Boolean, 
+    var `unbindRemaining`: kotlin.UInt, 
+    var `unbindQuota`: kotlin.UInt, 
     var `engine`: MobileTunnelEngine, 
     var `tunnelMode`: MobileTunnelMode, 
+    var `splitDefaultAction`: MobileProxyMode, 
+    var `splitRules`: List<MobileSplitRule>, 
     var `tlsVerify`: kotlin.Boolean, 
     var `autoReconnect`: kotlin.Boolean, 
     var `mtuOptimize`: kotlin.Boolean, 
+    var `debugMode`: kotlin.Boolean, 
     var `language`: kotlin.String, 
+    var `savedServer`: kotlin.String, 
+    var `savedAccount`: kotlin.String, 
+    var `rememberPassword`: kotlin.Boolean, 
+    var `autoLogin`: kotlin.Boolean, 
     var `serverHistory`: List<kotlin.String>, 
     var `appVersion`: kotlin.String, 
     var `buildHash`: kotlin.String
@@ -2156,16 +3365,30 @@ public object FfiConverterTypeMobileSnapshot: FfiConverterRustBuffer<MobileSnaps
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeMobileLicenseKeyRecord.read(buf),
+            FfiConverterString.read(buf),
             FfiConverterInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
             FfiConverterTypeMobileTunnelEngine.read(buf),
             FfiConverterTypeMobileTunnelMode.read(buf),
+            FfiConverterTypeMobileProxyMode.read(buf),
+            FfiConverterSequenceTypeMobileSplitRule.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
@@ -2192,17 +3415,31 @@ public object FfiConverterTypeMobileSnapshot: FfiConverterRustBuffer<MobileSnaps
             FfiConverterOptionalUInt.allocationSize(value.`speedLimitMbs`) +
             FfiConverterString.allocationSize(value.`username`) +
             FfiConverterString.allocationSize(value.`role`) +
+            FfiConverterString.allocationSize(value.`activatedAt`) +
+            FfiConverterString.allocationSize(value.`licenseKeyMasked`) +
+            FfiConverterString.allocationSize(value.`licenseKeyFull`) +
+            FfiConverterSequenceTypeMobileLicenseKeyRecord.allocationSize(value.`licenseHistory`) +
             FfiConverterString.allocationSize(value.`expiresAt`) +
             FfiConverterInt.allocationSize(value.`daysRemaining`) +
             FfiConverterUInt.allocationSize(value.`boundDeviceCount`) +
             FfiConverterUInt.allocationSize(value.`maxDeviceCount`) +
             FfiConverterString.allocationSize(value.`machineId`) +
+            FfiConverterBoolean.allocationSize(value.`deviceBound`) +
+            FfiConverterUInt.allocationSize(value.`unbindRemaining`) +
+            FfiConverterUInt.allocationSize(value.`unbindQuota`) +
             FfiConverterTypeMobileTunnelEngine.allocationSize(value.`engine`) +
             FfiConverterTypeMobileTunnelMode.allocationSize(value.`tunnelMode`) +
+            FfiConverterTypeMobileProxyMode.allocationSize(value.`splitDefaultAction`) +
+            FfiConverterSequenceTypeMobileSplitRule.allocationSize(value.`splitRules`) +
             FfiConverterBoolean.allocationSize(value.`tlsVerify`) +
             FfiConverterBoolean.allocationSize(value.`autoReconnect`) +
             FfiConverterBoolean.allocationSize(value.`mtuOptimize`) +
+            FfiConverterBoolean.allocationSize(value.`debugMode`) +
             FfiConverterString.allocationSize(value.`language`) +
+            FfiConverterString.allocationSize(value.`savedServer`) +
+            FfiConverterString.allocationSize(value.`savedAccount`) +
+            FfiConverterBoolean.allocationSize(value.`rememberPassword`) +
+            FfiConverterBoolean.allocationSize(value.`autoLogin`) +
             FfiConverterSequenceString.allocationSize(value.`serverHistory`) +
             FfiConverterString.allocationSize(value.`appVersion`) +
             FfiConverterString.allocationSize(value.`buildHash`)
@@ -2228,22 +3465,259 @@ public object FfiConverterTypeMobileSnapshot: FfiConverterRustBuffer<MobileSnaps
             FfiConverterOptionalUInt.write(value.`speedLimitMbs`, buf)
             FfiConverterString.write(value.`username`, buf)
             FfiConverterString.write(value.`role`, buf)
+            FfiConverterString.write(value.`activatedAt`, buf)
+            FfiConverterString.write(value.`licenseKeyMasked`, buf)
+            FfiConverterString.write(value.`licenseKeyFull`, buf)
+            FfiConverterSequenceTypeMobileLicenseKeyRecord.write(value.`licenseHistory`, buf)
             FfiConverterString.write(value.`expiresAt`, buf)
             FfiConverterInt.write(value.`daysRemaining`, buf)
             FfiConverterUInt.write(value.`boundDeviceCount`, buf)
             FfiConverterUInt.write(value.`maxDeviceCount`, buf)
             FfiConverterString.write(value.`machineId`, buf)
+            FfiConverterBoolean.write(value.`deviceBound`, buf)
+            FfiConverterUInt.write(value.`unbindRemaining`, buf)
+            FfiConverterUInt.write(value.`unbindQuota`, buf)
             FfiConverterTypeMobileTunnelEngine.write(value.`engine`, buf)
             FfiConverterTypeMobileTunnelMode.write(value.`tunnelMode`, buf)
+            FfiConverterTypeMobileProxyMode.write(value.`splitDefaultAction`, buf)
+            FfiConverterSequenceTypeMobileSplitRule.write(value.`splitRules`, buf)
             FfiConverterBoolean.write(value.`tlsVerify`, buf)
             FfiConverterBoolean.write(value.`autoReconnect`, buf)
             FfiConverterBoolean.write(value.`mtuOptimize`, buf)
+            FfiConverterBoolean.write(value.`debugMode`, buf)
             FfiConverterString.write(value.`language`, buf)
+            FfiConverterString.write(value.`savedServer`, buf)
+            FfiConverterString.write(value.`savedAccount`, buf)
+            FfiConverterBoolean.write(value.`rememberPassword`, buf)
+            FfiConverterBoolean.write(value.`autoLogin`, buf)
             FfiConverterSequenceString.write(value.`serverHistory`, buf)
             FfiConverterString.write(value.`appVersion`, buf)
             FfiConverterString.write(value.`buildHash`, buf)
     }
 }
+
+
+
+data class MobileSplitRule (
+    var `id`: kotlin.String, 
+    var `name`: kotlin.String, 
+    var `applications`: kotlin.String, 
+    var `action`: MobileProxyMode, 
+    var `enabled`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileSplitRule: FfiConverterRustBuffer<MobileSplitRule> {
+    override fun read(buf: ByteBuffer): MobileSplitRule {
+        return MobileSplitRule(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeMobileProxyMode.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileSplitRule) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`applications`) +
+            FfiConverterTypeMobileProxyMode.allocationSize(value.`action`) +
+            FfiConverterBoolean.allocationSize(value.`enabled`)
+    )
+
+    override fun write(value: MobileSplitRule, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`applications`, buf)
+            FfiConverterTypeMobileProxyMode.write(value.`action`, buf)
+            FfiConverterBoolean.write(value.`enabled`, buf)
+    }
+}
+
+
+
+data class MobileTrafficAnalytics (
+    var `range`: kotlin.String, 
+    var `bucketSecs`: kotlin.ULong, 
+    var `totalRxBytes`: kotlin.ULong, 
+    var `totalTxBytes`: kotlin.ULong, 
+    var `points`: List<MobileTrafficPoint>, 
+    var `topClients`: List<MobileClientTrafficShare>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileTrafficAnalytics: FfiConverterRustBuffer<MobileTrafficAnalytics> {
+    override fun read(buf: ByteBuffer): MobileTrafficAnalytics {
+        return MobileTrafficAnalytics(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceTypeMobileTrafficPoint.read(buf),
+            FfiConverterSequenceTypeMobileClientTrafficShare.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileTrafficAnalytics) = (
+            FfiConverterString.allocationSize(value.`range`) +
+            FfiConverterULong.allocationSize(value.`bucketSecs`) +
+            FfiConverterULong.allocationSize(value.`totalRxBytes`) +
+            FfiConverterULong.allocationSize(value.`totalTxBytes`) +
+            FfiConverterSequenceTypeMobileTrafficPoint.allocationSize(value.`points`) +
+            FfiConverterSequenceTypeMobileClientTrafficShare.allocationSize(value.`topClients`)
+    )
+
+    override fun write(value: MobileTrafficAnalytics, buf: ByteBuffer) {
+            FfiConverterString.write(value.`range`, buf)
+            FfiConverterULong.write(value.`bucketSecs`, buf)
+            FfiConverterULong.write(value.`totalRxBytes`, buf)
+            FfiConverterULong.write(value.`totalTxBytes`, buf)
+            FfiConverterSequenceTypeMobileTrafficPoint.write(value.`points`, buf)
+            FfiConverterSequenceTypeMobileClientTrafficShare.write(value.`topClients`, buf)
+    }
+}
+
+
+
+data class MobileTrafficPoint (
+    var `tsUnix`: kotlin.ULong, 
+    var `rxBytes`: kotlin.ULong, 
+    var `txBytes`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileTrafficPoint: FfiConverterRustBuffer<MobileTrafficPoint> {
+    override fun read(buf: ByteBuffer): MobileTrafficPoint {
+        return MobileTrafficPoint(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileTrafficPoint) = (
+            FfiConverterULong.allocationSize(value.`tsUnix`) +
+            FfiConverterULong.allocationSize(value.`rxBytes`) +
+            FfiConverterULong.allocationSize(value.`txBytes`)
+    )
+
+    override fun write(value: MobileTrafficPoint, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`tsUnix`, buf)
+            FfiConverterULong.write(value.`rxBytes`, buf)
+            FfiConverterULong.write(value.`txBytes`, buf)
+    }
+}
+
+
+
+data class MobileUpdateCheck (
+    var `action`: kotlin.String, 
+    var `hasUpdate`: kotlin.Boolean, 
+    var `forceUpdate`: kotlin.Boolean, 
+    var `currentVersion`: kotlin.String, 
+    var `requiredVersion`: kotlin.String, 
+    var `latestVersion`: kotlin.String, 
+    var `serverVersion`: kotlin.String, 
+    var `serverDownloadAvailable`: kotlin.Boolean, 
+    var `message`: kotlin.String, 
+    var `releaseUrl`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileUpdateCheck: FfiConverterRustBuffer<MobileUpdateCheck> {
+    override fun read(buf: ByteBuffer): MobileUpdateCheck {
+        return MobileUpdateCheck(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MobileUpdateCheck) = (
+            FfiConverterString.allocationSize(value.`action`) +
+            FfiConverterBoolean.allocationSize(value.`hasUpdate`) +
+            FfiConverterBoolean.allocationSize(value.`forceUpdate`) +
+            FfiConverterString.allocationSize(value.`currentVersion`) +
+            FfiConverterString.allocationSize(value.`requiredVersion`) +
+            FfiConverterString.allocationSize(value.`latestVersion`) +
+            FfiConverterString.allocationSize(value.`serverVersion`) +
+            FfiConverterBoolean.allocationSize(value.`serverDownloadAvailable`) +
+            FfiConverterString.allocationSize(value.`message`) +
+            FfiConverterString.allocationSize(value.`releaseUrl`)
+    )
+
+    override fun write(value: MobileUpdateCheck, buf: ByteBuffer) {
+            FfiConverterString.write(value.`action`, buf)
+            FfiConverterBoolean.write(value.`hasUpdate`, buf)
+            FfiConverterBoolean.write(value.`forceUpdate`, buf)
+            FfiConverterString.write(value.`currentVersion`, buf)
+            FfiConverterString.write(value.`requiredVersion`, buf)
+            FfiConverterString.write(value.`latestVersion`, buf)
+            FfiConverterString.write(value.`serverVersion`, buf)
+            FfiConverterBoolean.write(value.`serverDownloadAvailable`, buf)
+            FfiConverterString.write(value.`message`, buf)
+            FfiConverterString.write(value.`releaseUrl`, buf)
+    }
+}
+
+
+
+
+enum class MobileAdminLicenseStatus {
+    
+    UNUSED,
+    USED,
+    REVOKED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileAdminLicenseStatus: FfiConverterRustBuffer<MobileAdminLicenseStatus> {
+    override fun read(buf: ByteBuffer) = try {
+        MobileAdminLicenseStatus.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: MobileAdminLicenseStatus) = 4UL
+
+    override fun write(value: MobileAdminLicenseStatus, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -2507,6 +3981,37 @@ public object FfiConverterTypeMobileError : FfiConverterRustBuffer<MobileExcepti
 
 
 
+enum class MobileProxyMode {
+    
+    DIRECT,
+    PROXY,
+    BLOCK;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMobileProxyMode: FfiConverterRustBuffer<MobileProxyMode> {
+    override fun read(buf: ByteBuffer) = try {
+        MobileProxyMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: MobileProxyMode) = 4UL
+
+    override fun write(value: MobileProxyMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class MobileTunnelEngine {
     
     STP,
@@ -2718,6 +4223,38 @@ public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalInt: FfiConverterRustBuffer<kotlin.Int?> {
+    override fun read(buf: ByteBuffer): kotlin.Int? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Int?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Int?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalDouble: FfiConverterRustBuffer<kotlin.Double?> {
     override fun read(buf: ByteBuffer): kotlin.Double? {
         if (buf.get().toInt() == 0) {
@@ -2740,6 +4277,38 @@ public object FfiConverterOptionalDouble: FfiConverterRustBuffer<kotlin.Double?>
         } else {
             buf.put(1)
             FfiConverterDouble.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
+    override fun read(buf: ByteBuffer): kotlin.String? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterString.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.String?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.String?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterString.write(value, buf)
         }
     }
 }
@@ -2832,6 +4401,286 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterString.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileAdminAuditEntry: FfiConverterRustBuffer<List<MobileAdminAuditEntry>> {
+    override fun read(buf: ByteBuffer): List<MobileAdminAuditEntry> {
+        val len = buf.getInt()
+        return List<MobileAdminAuditEntry>(len) {
+            FfiConverterTypeMobileAdminAuditEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileAdminAuditEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileAdminAuditEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileAdminAuditEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileAdminAuditEntry.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileAdminLicenseItem: FfiConverterRustBuffer<List<MobileAdminLicenseItem>> {
+    override fun read(buf: ByteBuffer): List<MobileAdminLicenseItem> {
+        val len = buf.getInt()
+        return List<MobileAdminLicenseItem>(len) {
+            FfiConverterTypeMobileAdminLicenseItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileAdminLicenseItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileAdminLicenseItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileAdminLicenseItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileAdminLicenseItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileAdminUserDevice: FfiConverterRustBuffer<List<MobileAdminUserDevice>> {
+    override fun read(buf: ByteBuffer): List<MobileAdminUserDevice> {
+        val len = buf.getInt()
+        return List<MobileAdminUserDevice>(len) {
+            FfiConverterTypeMobileAdminUserDevice.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileAdminUserDevice>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileAdminUserDevice.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileAdminUserDevice>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileAdminUserDevice.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileAdminUserItem: FfiConverterRustBuffer<List<MobileAdminUserItem>> {
+    override fun read(buf: ByteBuffer): List<MobileAdminUserItem> {
+        val len = buf.getInt()
+        return List<MobileAdminUserItem>(len) {
+            FfiConverterTypeMobileAdminUserItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileAdminUserItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileAdminUserItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileAdminUserItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileAdminUserItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileBehaviorAuditClientSummary: FfiConverterRustBuffer<List<MobileBehaviorAuditClientSummary>> {
+    override fun read(buf: ByteBuffer): List<MobileBehaviorAuditClientSummary> {
+        val len = buf.getInt()
+        return List<MobileBehaviorAuditClientSummary>(len) {
+            FfiConverterTypeMobileBehaviorAuditClientSummary.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileBehaviorAuditClientSummary>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileBehaviorAuditClientSummary.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileBehaviorAuditClientSummary>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileBehaviorAuditClientSummary.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileBehaviorAuditItem: FfiConverterRustBuffer<List<MobileBehaviorAuditItem>> {
+    override fun read(buf: ByteBuffer): List<MobileBehaviorAuditItem> {
+        val len = buf.getInt()
+        return List<MobileBehaviorAuditItem>(len) {
+            FfiConverterTypeMobileBehaviorAuditItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileBehaviorAuditItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileBehaviorAuditItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileBehaviorAuditItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileBehaviorAuditItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileClientTrafficShare: FfiConverterRustBuffer<List<MobileClientTrafficShare>> {
+    override fun read(buf: ByteBuffer): List<MobileClientTrafficShare> {
+        val len = buf.getInt()
+        return List<MobileClientTrafficShare>(len) {
+            FfiConverterTypeMobileClientTrafficShare.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileClientTrafficShare>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileClientTrafficShare.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileClientTrafficShare>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileClientTrafficShare.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileLicenseKeyRecord: FfiConverterRustBuffer<List<MobileLicenseKeyRecord>> {
+    override fun read(buf: ByteBuffer): List<MobileLicenseKeyRecord> {
+        val len = buf.getInt()
+        return List<MobileLicenseKeyRecord>(len) {
+            FfiConverterTypeMobileLicenseKeyRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileLicenseKeyRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileLicenseKeyRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileLicenseKeyRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileLicenseKeyRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileSplitRule: FfiConverterRustBuffer<List<MobileSplitRule>> {
+    override fun read(buf: ByteBuffer): List<MobileSplitRule> {
+        val len = buf.getInt()
+        return List<MobileSplitRule>(len) {
+            FfiConverterTypeMobileSplitRule.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileSplitRule>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileSplitRule.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileSplitRule>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileSplitRule.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMobileTrafficPoint: FfiConverterRustBuffer<List<MobileTrafficPoint>> {
+    override fun read(buf: ByteBuffer): List<MobileTrafficPoint> {
+        val len = buf.getInt()
+        return List<MobileTrafficPoint>(len) {
+            FfiConverterTypeMobileTrafficPoint.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MobileTrafficPoint>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMobileTrafficPoint.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MobileTrafficPoint>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMobileTrafficPoint.write(it, buf)
         }
     }
 }

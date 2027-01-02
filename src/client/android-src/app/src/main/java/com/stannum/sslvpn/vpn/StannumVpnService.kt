@@ -1,6 +1,7 @@
 package com.stannum.sslvpn.vpn
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -17,6 +18,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import uniffi.stannum_android_ffi.MobileAssignedTunnel
+import uniffi.stannum_android_ffi.MobileProxyMode
+import uniffi.stannum_android_ffi.MobileSnapshot
 import uniffi.stannum_android_ffi.MobileTunnelMode
 
 class StannumVpnService : VpnService() {
@@ -50,7 +53,7 @@ class StannumVpnService : VpnService() {
             return
         }
 
-        val pfd = establishTunnelInterface(assigned, repo.snapshot.value.tunnelMode)
+        val pfd = establishTunnelInterface(assigned, repo.snapshot.value)
         if (pfd == null) {
             repo.abortPendingDial()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -67,7 +70,7 @@ class StannumVpnService : VpnService() {
             return
         }
 
-        val notifMgr = getSystemService(android.app.NotificationManager::class.java)
+        val notifMgr = getSystemService(NotificationManager::class.java)
         notifMgr.notify(
             NOTIF_ID,
             buildNotification("${getString(R.string.status_online)} · ${assigned.virtualIp}"),
@@ -76,32 +79,60 @@ class StannumVpnService : VpnService() {
 
     private fun establishTunnelInterface(
         assigned: MobileAssignedTunnel,
-        mode: MobileTunnelMode,
+        snap: MobileSnapshot,
     ): ParcelFileDescriptor? {
         val builder = Builder()
             .setSession("Stannum SSLVPN")
             .addAddress(assigned.virtualIp, assigned.prefixLen.toInt())
             .setMtu(assigned.mtu.toInt())
-            // Exclude own package so QUIC/TLS-TCP gateway sockets never loop back into the TUN.
-            .apply {
-                runCatching { addDisallowedApplication(packageName) }
-            }
 
         assigned.dnsServers.forEach { dns ->
             runCatching { builder.addDnsServer(dns) }
         }
 
-        if (mode == MobileTunnelMode.GLOBAL) {
+        // CRITICAL Android VpnService invariant:
+        // NEVER mix addAllowedApplication() and addDisallowedApplication() on the same Builder.
+        if (snap.tunnelMode == MobileTunnelMode.GLOBAL) {
+            runCatching { builder.addDisallowedApplication(packageName) }
             builder.addRoute("0.0.0.0", 0)
         } else {
-            assigned.routes.forEach { cidr ->
-                val parts = cidr.split("/")
-                if (parts.size == 2) {
-                    val prefix = parts[1].toIntOrNull()
-                    if (prefix != null) {
-                        runCatching { builder.addRoute(parts[0], prefix) }
+            val enabledRules = snap.splitRules.filter { it.enabled }
+            val proxyPkgs = enabledRules
+                .filter { it.action == MobileProxyMode.PROXY }
+                .flatMap { parsePackageNames(it.applications) }
+                .filter { it != packageName }
+                .distinct()
+            val directPkgs = enabledRules
+                .filter { it.action == MobileProxyMode.DIRECT }
+                .flatMap { parsePackageNames(it.applications) }
+                .filter { it != packageName }
+                .distinct()
+
+            if (snap.splitDefaultAction == MobileProxyMode.DIRECT) {
+                if (proxyPkgs.isNotEmpty()) {
+                    var addedAny = false
+                    proxyPkgs.forEach { pkg ->
+                        if (runCatching { builder.addAllowedApplication(pkg) }.isSuccess) {
+                            addedAny = true
+                        }
                     }
+                    if (addedAny) {
+                        builder.addRoute("0.0.0.0", 0)
+                    } else {
+                        runCatching { builder.addDisallowedApplication(packageName) }
+                        addAssignedRoutes(builder, assigned)
+                    }
+                } else {
+                    runCatching { builder.addDisallowedApplication(packageName) }
+                    addAssignedRoutes(builder, assigned)
                 }
+            } else {
+                // Default PROXY: disallow own package plus explicitly DIRECT packages.
+                runCatching { builder.addDisallowedApplication(packageName) }
+                directPkgs.forEach { pkg ->
+                    runCatching { builder.addDisallowedApplication(pkg) }
+                }
+                builder.addRoute("0.0.0.0", 0)
             }
         }
 
@@ -109,6 +140,27 @@ class StannumVpnService : VpnService() {
             builder.setMetered(false)
         }
         return builder.establish()
+    }
+
+    private fun parsePackageNames(raw: String): List<String> =
+        raw.split(';', ',', '\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.contains(' ') }
+
+    private fun addAssignedRoutes(builder: Builder, assigned: MobileAssignedTunnel) {
+        if (assigned.routes.isEmpty()) {
+            builder.addRoute(assigned.gatewayIp, 32)
+            return
+        }
+        assigned.routes.forEach { cidr ->
+            val parts = cidr.split("/")
+            if (parts.size == 2) {
+                val prefix = parts[1].toIntOrNull()
+                if (prefix != null) {
+                    runCatching { builder.addRoute(parts[0], prefix) }
+                }
+            }
+        }
     }
 
     private fun buildNotification(statusText: String): Notification {
