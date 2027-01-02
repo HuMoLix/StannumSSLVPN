@@ -610,27 +610,6 @@ jobs:
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" publish-assets/* --clobber --repo "$REPO"
             gh release edit "$TAG" --repo "$REPO" --title "Stannum SSLVPN $TAG" --notes-file release-notes.md
-            node <<'EOF'
-            const { execFileSync } = require('node:child_process');
-            const fs = require('node:fs');
-            const keep = new Set(fs.readdirSync('publish-assets'));
-            const raw = execFileSync(
-              'gh',
-              ['release', 'view', process.env.TAG, '--repo', process.env.REPO, '--json', 'assets'],
-              { encoding: 'utf8' },
-            );
-            const { assets } = JSON.parse(raw);
-            for (const asset of assets) {
-              if (!keep.has(asset.name)) {
-                console.log(`Pruning stale asset: ${asset.name}`);
-                execFileSync(
-                  'gh',
-                  ['release', 'delete-asset', process.env.TAG, asset.name, '--yes', '--repo', process.env.REPO],
-                  { stdio: 'inherit' },
-                );
-              }
-            }
-            EOF
           else
             EXTRA_FLAGS=()
             if [ "$IS_PRERELEASE" = "true" ]; then EXTRA_FLAGS+=(--prerelease); fi
@@ -642,3 +621,31 @@ jobs:
               --notes-file release-notes.md \
               "${EXTRA_FLAGS[@]}"
           fi
+
+      - name: Prune stale release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.version_tag }}
+        run: |
+          node <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const fs = require('node:fs');
+          const keep = new Set(fs.readdirSync('publish-assets'));
+          const raw = execFileSync(
+            'gh',
+            ['release', 'view', process.env.TAG, '--repo', process.env.REPO, '--json', 'assets'],
+            { encoding: 'utf8' },
+          );
+          const { assets } = JSON.parse(raw);
+          for (const asset of assets) {
+            if (!keep.has(asset.name)) {
+              console.log(`Pruning stale asset: ${asset.name}`);
+              execFileSync(
+                'gh',
+                ['release', 'delete-asset', process.env.TAG, asset.name, '--yes', '--repo', process.env.REPO],
+                { stdio: 'inherit' },
+              );
+            }
+          }
+          EOF
