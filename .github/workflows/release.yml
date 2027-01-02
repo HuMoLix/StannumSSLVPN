@@ -601,20 +601,21 @@ jobs:
         run: cargo test --manifest-path src/client/android-src/rust-ffi/Cargo.toml
 
       - name: Build Rust UniFFI native libraries for Android
+        working-directory: src/client/android-src/rust-ffi
         run: |
           set -euo pipefail
           cargo ndk \
+            -p 26 \
             -t arm64-v8a \
             -t armeabi-v7a \
             -t x86_64 \
-            -o src/client/android-src/app/src/main/jniLibs \
+            -o ../app/src/main/jniLibs \
             build \
-            --manifest-path src/client/android-src/rust-ffi/Cargo.toml \
             --release
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            test -f "src/client/android-src/app/src/main/jniLibs/${abi}/libstannum_android_ffi.so"
+            test -f "../app/src/main/jniLibs/${abi}/libstannum_android_ffi.so"
           done
-          ls -lh src/client/android-src/app/src/main/jniLibs/*/libstannum_android_ffi.so
+          ls -lh ../app/src/main/jniLibs/*/libstannum_android_ffi.so
 
       - name: Configure optional Android release keystore
         env:
