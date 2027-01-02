@@ -529,6 +529,7 @@ jobs:
             echo "ANDROID_HOME=$SDK_ROOT"
             echo "ANDROID_SDK_ROOT=$SDK_ROOT"
             echo "ANDROID_NDK_HOME=$NDK_PATH"
+            echo "ANDROID_NDK_ROOT=$NDK_PATH"
             echo "NDK_HOME=$NDK_PATH"
           } >> "$GITHUB_ENV"
           echo "Using ANDROID_HOME=$SDK_ROOT NDK_HOME=$NDK_PATH"
@@ -605,7 +606,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo ndk \
-            -p 26 \
+            --platform 26 \
             -t arm64-v8a \
             -t armeabi-v7a \
             -t x86_64 \
