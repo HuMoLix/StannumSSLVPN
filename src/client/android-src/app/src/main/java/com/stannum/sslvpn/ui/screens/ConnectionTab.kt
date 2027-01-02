@@ -23,11 +23,14 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -56,9 +60,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stannum.sslvpn.R
@@ -153,16 +162,16 @@ fun ConnectionTab(
         label = "connectRingGlowAlpha",
     )
 
-    // Single unbroken infinite transition for subtle connected halo breathing
+    // Single unbroken infinite transition for smooth radial breathing when connected
     val infiniteTransition = rememberInfiniteTransition(label = "connectOrbInfinite")
-    val haloScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.07f,
+    val breathPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = MotionTokens.EaseInOutStrong),
+            animation = tween(2400, easing = MotionTokens.EaseInOutStrong),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "haloScale",
+        label = "breathPhase",
     )
 
     val orbInteraction = remember { MutableInteractionSource() }
@@ -210,81 +219,119 @@ fun ConnectionTab(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
-                modifier = Modifier.size(146.dp),
+                modifier = Modifier.size(168.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                // Single persistent Canvas — never unmounts or resets during the 5 steps
+                // Soft diffused radial breathing halo + minimal gradient ring (zero hard concentric borders)
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokePx = 4.dp.toPx()
-                    val ringDiameter = 128.dp.toPx()
+                    val phase = if (reduced) 0.5f else breathPhase
+                    val strokePx = 2.8.dp.toPx()
+                    val ringDiameter = 124.dp.toPx()
                     val topLeft = Offset((size.width - ringDiameter) / 2f, (size.height - ringDiameter) / 2f)
                     val arcSize = Size(ringDiameter, ringDiameter)
 
-                    // 1. Soft breathing green outer aura when connected
+                    // 1. Diffused multi-stop radial breathing glow when connected (fades smoothly to transparent)
                     if (onlineGlowAlpha > 0.01f) {
-                        val scale = if (reduced) 1f else haloScale
+                        val glowColor = if (c.isDark) Color(0xFF34D399) else Color(0xFF10B981)
+                        val glowRadius = (66.dp + 15.dp * phase).toPx()
                         drawCircle(
-                            color = c.successDot.copy(alpha = 0.16f * onlineGlowAlpha),
-                            radius = (ringDiameter / 2f + 7.dp.toPx()) * scale,
+                            brush = Brush.radialGradient(
+                                0.00f to glowColor.copy(alpha = (0.34f + 0.14f * phase) * onlineGlowAlpha),
+                                0.55f to glowColor.copy(alpha = (0.20f + 0.10f * phase) * onlineGlowAlpha),
+                                0.80f to glowColor.copy(alpha = (0.06f + 0.04f * phase) * onlineGlowAlpha),
+                                1.00f to Color.Transparent,
+                                center = center,
+                                radius = glowRadius,
+                            ),
+                            radius = glowRadius,
                             center = center,
                         )
                     }
 
-                    // 2. Subtle track ring
-                    drawArc(
-                        color = if (isOnlineVisual || isConnectingVisual) {
-                            if (isOnlineVisual) c.successDot.copy(alpha = 0.22f) else c.brandSoft
-                        } else {
-                            c.borderSubtle
-                        },
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                    )
-
-                    // 3. Single determinate smooth blue progress arc → morphs green at 100%
-                    if (animatedProgress > 0.005f) {
+                    // 2. Subtle track ring ONLY while actively connecting (no harsh offline border!)
+                    if (isConnectingVisual) {
                         drawArc(
-                            color = ringColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f * animatedProgress,
+                            color = c.brandSoft,
+                            startAngle = 0f,
+                            sweepAngle = 360f,
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,
                             style = Stroke(width = strokePx, cap = StrokeCap.Round),
                         )
                     }
+
+                    // 3. Single determinate sweep-gradient progress arc (blue → luminous emerald breathing ring)
+                    if (animatedProgress > 0.005f) {
+                        if (isOnlineVisual) {
+                            drawArc(
+                                brush = Brush.linearGradient(
+                                    colors = if (c.isDark) {
+                                        listOf(Color(0xFF34D399), Color(0xFF10B981), Color(0xFF4ADE80))
+                                    } else {
+                                        listOf(Color(0xFF34D399), Color(0xFF10B981), Color(0xFF22C55E))
+                                    },
+                                    start = Offset(topLeft.x, topLeft.y),
+                                    end = Offset(topLeft.x + ringDiameter, topLeft.y + ringDiameter),
+                                ),
+                                alpha = (0.68f + 0.28f * phase) * onlineGlowAlpha,
+                                startAngle = -90f,
+                                sweepAngle = 360f * animatedProgress,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                            )
+                        } else {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    0.00f to c.brand.copy(alpha = 0.72f),
+                                    0.75f to c.brand,
+                                    1.00f to ringColor,
+                                    center = center,
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = 360f * animatedProgress,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                            )
+                        }
+                    }
                 }
 
-                // Inner Tactile Circle (112dp clean surface with subtle border & desktop power SVG)
+                // Inner Tactile Circle (borderless gradient surface when connected)
                 Box(
                     modifier = Modifier
-                        .size(112.dp)
+                        .size(116.dp)
                         .graphicsLayer {
                             scaleX = orbScale
                             scaleY = orbScale
                         }
                         .shadow(
-                            elevation = if (c.isDark) 0.dp else 5.dp,
+                            elevation = if (c.isDark) 0.dp else if (isOnlineVisual) 10.dp else 5.dp,
                             shape = CircleShape,
-                            ambientColor = if (isOnlineVisual) c.successDot.copy(alpha = 0.25f) else Color(0x180F172A),
-                            spotColor = if (isOnlineVisual) c.successDot.copy(alpha = 0.22f) else Color(0x140F172A),
+                            ambientColor = if (isOnlineVisual) Color(0xFF10B981).copy(alpha = 0.28f) else Color(0x180F172A),
+                            spotColor = if (isOnlineVisual) Color(0xFF10B981).copy(alpha = 0.22f) else Color(0x140F172A),
                         )
                         .clip(CircleShape)
                         .background(
                             if (isOnlineVisual) {
-                                if (c.isDark) Color(0xFF1F2B24) else Color(0xFFF6FDF8)
+                                Brush.verticalGradient(
+                                    colors = if (c.isDark) {
+                                        listOf(Color(0xFF21352B), Color(0xFF18251E))
+                                    } else {
+                                        listOf(Color(0xFFFFFFFF), Color(0xFFECFDF5))
+                                    },
+                                )
                             } else {
-                                c.surface
+                                Brush.verticalGradient(colors = listOf(c.surface, c.surface))
                             },
                         )
-                        .border(
-                            width = 1.dp,
-                            color = if (isOnlineVisual) c.successDot.copy(alpha = 0.28f) else c.borderSubtle,
-                            shape = CircleShape,
+                        .then(
+                            if (isOnlineVisual) Modifier
+                            else Modifier.border(width = 1.dp, color = c.borderSubtle, shape = CircleShape),
                         )
                         .clickable(
                             enabled = !stagedConnecting && !disconnecting,
@@ -419,7 +466,7 @@ fun ConnectionTab(
                 verticalArrangement = Arrangement.spacedBy(11.dp),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TelemetryBlock(
@@ -429,7 +476,7 @@ fun ConnectionTab(
                         modifier = Modifier.weight(1f),
                     )
                     VerticalDivider(
-                        modifier = Modifier.height(54.dp).padding(horizontal = 12.dp),
+                        modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp, vertical = 2.dp),
                         thickness = 1.dp,
                         color = c.rowDivider,
                     )
@@ -498,8 +545,8 @@ fun ConnectionTab(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp)
-                    .padding(horizontal = 16.dp),
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -518,11 +565,11 @@ fun ConnectionTab(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp)
+                    .heightIn(min = 44.dp)
                     .clickable(enabled = snapshot.tunnelMode == MobileTunnelMode.RULE) {
                         onOpenSplitRules()
                     }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -578,21 +625,35 @@ private fun RemainingQuotaValue(
         )
     } else {
         val parts = formatSignedParts(remainingBytes)
-        Row(verticalAlignment = Alignment.Bottom) {
-            TabularMonoText(
-                text = parts.first,
-                color = color,
-                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = parts.second,
-                color = c.textTertiary,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(bottom = 1.dp),
-            )
-        }
+        Text(
+            text = buildAnnotatedString {
+                withStyle(
+                    SpanStyle(
+                        color = color,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                    ),
+                ) {
+                    append(parts.first)
+                }
+                append(" ")
+                withStyle(
+                    SpanStyle(
+                        color = c.textTertiary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Default,
+                    ),
+                ) {
+                    append(parts.second)
+                }
+            },
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+        )
     }
 }
 
@@ -659,22 +720,44 @@ private fun MetricDirRow(
                     modifier = Modifier.size(11.dp),
                 )
             }
-            Text(text = label, color = c.textSecondary, fontSize = 12.sp)
-        }
-        Row(verticalAlignment = Alignment.Bottom) {
-            TabularMonoText(
-                text = num,
-                color = c.textPrimary,
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-            )
-            Spacer(Modifier.width(3.dp))
             Text(
-                text = unit,
-                color = c.textTertiary,
-                fontSize = 10.5.sp,
-                modifier = Modifier.padding(bottom = 0.5.dp),
+                text = label,
+                color = c.textSecondary,
+                fontSize = 12.sp,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                maxLines = 1,
+                softWrap = false,
             )
         }
+        Text(
+            text = buildAnnotatedString {
+                withStyle(
+                    SpanStyle(
+                        color = c.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                    ),
+                ) {
+                    append(num)
+                }
+                append(" ")
+                withStyle(
+                    SpanStyle(
+                        color = c.textTertiary,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        fontFamily = FontFamily.Default,
+                    ),
+                ) {
+                    append(unit)
+                }
+            },
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+        )
     }
 }
 
@@ -692,7 +775,7 @@ private fun InfoKvCopyRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .heightIn(min = 44.dp)
             .combinedClickable(
                 enabled = canCopy,
                 onClick = {},
@@ -701,7 +784,7 @@ private fun InfoKvCopyRow(
                     onCopy()
                 },
             )
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

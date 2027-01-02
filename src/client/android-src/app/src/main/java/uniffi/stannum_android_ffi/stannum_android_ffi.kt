@@ -827,6 +827,10 @@ internal open class UniffiVTableCallbackInterfaceMobileEventListener(
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -903,6 +907,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_get_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_has_saved_session(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_login(`ptr`: Pointer,`server`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`rememberPassword`: Byte,`autoLogin`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_logout(`ptr`: Pointer,`clearSavedPassword`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -914,6 +920,8 @@ internal interface UniffiLib : Library {
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_reject_server_certificate(`ptr`: Pointer,`server`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_remove_server_history(`ptr`: Pointer,`host`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_restore_session(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_stannum_android_ffi_fn_method_stannummobileclient_set_debug_mode(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1091,6 +1099,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_get_snapshot(
     ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_has_saved_session(
+    ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_login(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_logout(
@@ -1102,6 +1112,8 @@ internal interface UniffiLib : Library {
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_reject_server_certificate(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_remove_server_history(
+    ): Short
+    fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_restore_session(
     ): Short
     fun uniffi_stannum_android_ffi_checksum_method_stannummobileclient_set_debug_mode(
     ): Short
@@ -1215,6 +1227,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_get_snapshot() != 37814.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_has_saved_session() != 37485.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_login() != 34707.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1231,6 +1246,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_remove_server_history() != 38331.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_restore_session() != 55082.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_stannum_android_ffi_checksum_method_stannummobileclient_set_debug_mode() != 62222.toShort()) {
@@ -1773,6 +1791,8 @@ public interface StannumMobileClientInterface {
     
     fun `getSnapshot`(): MobileSnapshot
     
+    fun `hasSavedSession`(): kotlin.Boolean
+    
     fun `login`(`server`: kotlin.String, `account`: kotlin.String, `password`: kotlin.String, `rememberPassword`: kotlin.Boolean, `autoLogin`: kotlin.Boolean): MobileSnapshot
     
     fun `logout`(`clearSavedPassword`: kotlin.Boolean): MobileSnapshot
@@ -1784,6 +1804,8 @@ public interface StannumMobileClientInterface {
     fun `rejectServerCertificate`(`server`: kotlin.String)
     
     fun `removeServerHistory`(`host`: kotlin.String): MobileSnapshot
+    
+    fun `restoreSession`(): MobileSnapshot
     
     fun `setDebugMode`(`enabled`: kotlin.Boolean): MobileSnapshot
     
@@ -2214,6 +2236,18 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     }
     
 
+    override fun `hasSavedSession`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_has_saved_session(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
     
     @Throws(MobileException::class)override fun `login`(`server`: kotlin.String, `account`: kotlin.String, `password`: kotlin.String, `rememberPassword`: kotlin.Boolean, `autoLogin`: kotlin.Boolean): MobileSnapshot {
             return FfiConverterTypeMobileSnapshot.lift(
@@ -2282,6 +2316,19 @@ open class StannumMobileClient: Disposable, AutoCloseable, StannumMobileClientIn
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_remove_server_history(
         it, FfiConverterString.lower(`host`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `restoreSession`(): MobileSnapshot {
+            return FfiConverterTypeMobileSnapshot.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_stannum_android_ffi_fn_method_stannummobileclient_restore_session(
+        it, _status)
 }
     }
     )

@@ -7,6 +7,7 @@ use stannum_protocol::{
 
 use crate::cert_store::{self, StoredServerCert};
 use crate::models::{AppSnapshot, TrustedServerCert};
+use crate::session_store;
 use crate::storage;
 
 use super::{CoreState, MAX_SERVER_HISTORY};
@@ -24,6 +25,25 @@ impl CoreState {
         self.load_settings_from_disk();
         self.load_server_history_from_disk();
         self.load_trusted_certs_from_disk();
+        self.load_login_meta_from_disk();
+    }
+
+    pub(super) fn load_login_meta_from_disk(&mut self) {
+        let Some(dir) = self.config_dir.as_deref() else {
+            return;
+        };
+        if let Some(meta) = session_store::load_login_meta(dir) {
+            if !meta.saved_server.trim().is_empty() {
+                self.login_prefs.saved_server = meta.saved_server;
+            }
+            if meta.remember_password || meta.auto_login {
+                self.login_prefs.saved_account = meta.saved_account;
+            }
+            self.login_prefs.remember_password = meta.remember_password;
+            self.login_prefs.auto_login = meta.auto_login;
+            self.login_prefs.agreed_terms = meta.agreed_terms;
+            self.push_log("INFO", "loaded persisted login metadata from disk");
+        }
     }
 
     pub fn effective_certs_dir(&self) -> PathBuf {

@@ -45,6 +45,11 @@ export async function login(req: LoginRequest): Promise<AppSnapshot> {
   return invoke<AppSnapshot>('login', { req });
 }
 
+export async function restoreSession(): Promise<AppSnapshot> {
+  requireTauri();
+  return invoke<AppSnapshot>('restore_session');
+}
+
 export async function register(req: RegisterRequest): Promise<AppSnapshot> {
   requireTauri();
   return invoke<AppSnapshot>('register', { req });

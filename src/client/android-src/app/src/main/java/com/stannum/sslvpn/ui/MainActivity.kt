@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,10 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.stannum.sslvpn.StannumApp
+import com.stannum.sslvpn.ui.components.LoginBackdropCanvas
 import com.stannum.sslvpn.ui.components.SonnerToastHost
 import com.stannum.sslvpn.ui.screens.HomeScreen
 import com.stannum.sslvpn.ui.screens.LoginScreen
 import com.stannum.sslvpn.ui.theme.LocalReducedMotion
+import com.stannum.sslvpn.ui.theme.LocalStannumColors
 import com.stannum.sslvpn.ui.theme.MotionTokens
 import com.stannum.sslvpn.ui.theme.StannumTheme
 import com.stannum.sslvpn.ui.theme.ThemeMode
@@ -55,6 +58,7 @@ class MainActivity : ComponentActivity() {
             val stage by repo.stage.collectAsState()
             val toast by repo.toast.collectAsState()
             val themeMode by repo.themeMode.collectAsState()
+            val restoringSession by repo.restoringSession.collectAsState()
             val systemDark = isSystemInDarkTheme()
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> systemDark
@@ -104,7 +108,19 @@ class MainActivity : ComponentActivity() {
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        Crossfade(
+                        if (restoringSession && !snapshot.authenticated) {
+                            val c = LocalStannumColors.current
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                LoginBackdropCanvas(modifier = Modifier.fillMaxSize())
+                                CircularProgressIndicator(
+                                    color = c.brand,
+                                    strokeWidth = androidx.compose.ui.unit.Dp(2.5f),
+                                )
+                            }
+                        } else Crossfade(
                             targetState = snapshot.authenticated,
                             animationSpec = tween(
                                 durationMillis = if (reducedMotion) 0 else MotionTokens.STANDARD_MS,

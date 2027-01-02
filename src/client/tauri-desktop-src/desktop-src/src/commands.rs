@@ -13,6 +13,9 @@ use stannum_core::models::{
     LicenseKeyRecord, LoginRequest, RegisterRequest, ResetUserRequest, TrafficAnalytics,
     ROLE_BANNED,
 };
+use stannum_core::session_store::{
+    self, CachedProfileSnapshot, PersistedLoginMeta, PersistedSession,
+};
 use stannum_core::state::{AppState, CoreState};
 use stannum_core::tunnel::{
     authenticate_remote, fetch_server_certificate, is_untrusted_cert_error, probe_server_hi,
@@ -20,9 +23,9 @@ use stannum_core::tunnel::{
 };
 use stannum_core::version::compare_versions;
 use stannum_protocol::{
-    derive_password_key, normalize_server_address, ApiStatus, ChangePasswordBody, DeletedDto,
-    KickResultDto, LoginBody, LoginResponseDto, LogoutBody, RegisterBody, UnbindResultDto,
-    UserSummaryDto,
+    derive_password_key, encode_hex, normalize_server_address, ApiStatus, ChangePasswordBody,
+    DeletedDto, KickResultDto, LoginBody, LoginResponseDto, LogoutBody, RefreshBody,
+    RegisterBody, UnbindResultDto, UserSummaryDto,
 };
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, Size, State, WebviewUrl, WebviewWindow,
@@ -70,9 +73,21 @@ async fn ensure_min_stage_duration(started: Instant) {
 #[serde(rename_all = "camelCase")]
 struct ServerProfileView {
     #[serde(default)]
+    role: String,
+    #[serde(default)]
+    unlimited_access: bool,
+    #[serde(default)]
+    remaining_bytes: i128,
+    #[serde(default)]
+    speed_limit_mbs: Option<u32>,
+    #[serde(default)]
     activated_at: String,
     #[serde(default)]
     license_key_masked: String,
+    #[serde(default)]
+    expires_at: String,
+    #[serde(default)]
+    days_remaining: i32,
     #[serde(default)]
     bound_device_count: u32,
     #[serde(default)]
@@ -83,6 +98,36 @@ struct ServerProfileView {
     unbind_remaining: u32,
     #[serde(default)]
     license_history: Vec<LicenseKeyRecord>,
+}
+
+impl ServerProfileView {
+    fn to_cached_profile(&self) -> CachedProfileSnapshot {
+        CachedProfileSnapshot {
+            role: self.role.clone(),
+            unlimited_access: self.unlimited_access,
+            remaining_bytes: self.remaining_bytes,
+            speed_limit_mbs: self.speed_limit_mbs,
+            activated_at: self.activated_at.clone(),
+            license_key_masked: self.license_key_masked.clone(),
+            expires_at: self.expires_at.clone(),
+            days_remaining: self.days_remaining,
+            bound_device_count: self.bound_device_count,
+            max_device_count: self.max_device_count,
+            unbind_quota: self.unbind_quota,
+            unbind_remaining: self.unbind_remaining,
+            license_history: self.license_history.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RefreshTokenResponse {
+    access_token: String,
+    refresh_token: String,
+    #[serde(default)]
+    #[allow(dead_code)]
+    expires_in_secs: u64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -220,6 +265,61 @@ fn is_tls_security_mismatch(detail: &str) -> bool {
 
 const CERT_TRUST_REQUIRED_SENTINEL: &str = "__CERT_TRUST_REQUIRED__";
 
+async fn try_refresh_access_token(
+    app: &AppHandle,
+    state: &State<'_, AppState>,
+    tunnel_rt: &State<'_, TunnelRuntime>,
+) -> Result<String, String> {
+    let ctx = tunnel_rt
+        .api_context()
+        .await
+        .ok_or_else(|| "登录已过期，请重新登录".to_string())?;
+    let refresh_token = ctx
+        .refresh_token
+        .clone()
+        .ok_or_else(|| "登录已过期，请重新登录".to_string())?;
+    let (tls_policy, fp) = {
+        let core = lock_state(state)?;
+        (
+            tunnel_runtime::build_tls_policy_for_server(app, &core, &ctx.server)?,
+            core.device.machine_id.clone(),
+        )
+    };
+    let (status, env) = tls_encrypted_post_json::<RefreshBody, RefreshTokenResponse>(
+        &ctx.server,
+        &tls_policy,
+        "/api/v1/auth/refresh",
+        APP_VERSION_TAG,
+        &fp,
+        ctx.clock_offset_ms,
+        &ctx.api_enc_pubkey,
+        None,
+        &RefreshBody { refresh_token },
+    )
+    .await?;
+    if status != 200 || env.status != ApiStatus::Success {
+        if status == 401 || status == 403 {
+            session_store::clear_session(&stannum_core::paths::data_dir());
+        }
+        return Err(env
+            .message
+            .unwrap_or_else(|| "登录已过期，请重新登录".to_string()));
+    }
+    let pair = env
+        .data
+        .ok_or_else(|| "服务端未返回刷新令牌".to_string())?;
+    tunnel_rt
+        .set_tokens(pair.access_token.clone(), pair.refresh_token.clone())
+        .await;
+    let data_dir = stannum_core::paths::data_dir();
+    if let Some(mut sess) = session_store::load_session(&data_dir, &fp) {
+        sess.access_token = pair.access_token.clone();
+        sess.refresh_token = pair.refresh_token;
+        let _ = session_store::save_session(&data_dir, &fp, &sess);
+    }
+    Ok(pair.access_token)
+}
+
 async fn api_get_required<Resp: serde::de::DeserializeOwned>(
     app: &AppHandle,
     state: &State<'_, AppState>,
@@ -238,7 +338,7 @@ async fn api_get_required<Resp: serde::de::DeserializeOwned>(
             core.device.machine_id.clone(),
         )
     };
-    let (status, env) = tls_encrypted_request::<Resp>(
+    let (mut status, mut env) = tls_encrypted_request::<Resp>(
         &ctx.server,
         &tls_policy,
         "GET",
@@ -251,6 +351,24 @@ async fn api_get_required<Resp: serde::de::DeserializeOwned>(
         b"",
     )
     .await?;
+    if status == 401 {
+        let new_access = try_refresh_access_token(app, state, tunnel_rt).await?;
+        let retry = tls_encrypted_request::<Resp>(
+            &ctx.server,
+            &tls_policy,
+            "GET",
+            path,
+            APP_VERSION_TAG,
+            &fp,
+            ctx.clock_offset_ms,
+            &ctx.api_enc_pubkey,
+            Some(new_access.as_str()),
+            b"",
+        )
+        .await?;
+        status = retry.0;
+        env = retry.1;
+    }
     if status < 200 || status >= 300 || env.status != ApiStatus::Success {
         return Err(env
             .message
@@ -283,7 +401,7 @@ async fn api_write_required<Req: serde::Serialize, Resp: serde::de::DeserializeO
         Some(b) => serde_json::to_vec(b).map_err(|e| e.to_string())?,
         None => Vec::new(),
     };
-    let (status, env) = tls_encrypted_request::<Resp>(
+    let (mut status, mut env) = tls_encrypted_request::<Resp>(
         &ctx.server,
         &tls_policy,
         method,
@@ -296,6 +414,24 @@ async fn api_write_required<Req: serde::Serialize, Resp: serde::de::DeserializeO
         &plain,
     )
     .await?;
+    if status == 401 {
+        let new_access = try_refresh_access_token(app, state, tunnel_rt).await?;
+        let retry = tls_encrypted_request::<Resp>(
+            &ctx.server,
+            &tls_policy,
+            method,
+            path,
+            APP_VERSION_TAG,
+            &fp,
+            ctx.clock_offset_ms,
+            &ctx.api_enc_pubkey,
+            Some(new_access.as_str()),
+            &plain,
+        )
+        .await?;
+        status = retry.0;
+        env = retry.1;
+    }
     if status < 200 || status >= 300 || env.status != ApiStatus::Success {
         return Err(env
             .message
@@ -589,7 +725,7 @@ pub async fn login(
     let t3 = Instant::now();
     let auth = authenticate_remote(&dial_cfg).await?;
     tunnel_rt
-        .set_tokens(login_dto.access_token.clone(), login_dto.refresh_token)
+        .set_tokens(login_dto.access_token.clone(), login_dto.refresh_token.clone())
         .await;
     tunnel_rt
         .set_credentials(RemoteCredentials {
@@ -615,6 +751,24 @@ pub async fn login(
     .await
     .ok()
     .and_then(|(st, env)| (st == 200 && env.status == ApiStatus::Success).then_some(env.data).flatten());
+
+    let cached_profile = profile_opt.as_ref().map(ServerProfileView::to_cached_profile).or_else(|| {
+        Some(CachedProfileSnapshot {
+            role: auth.role.clone(),
+            unlimited_access: auth.unlimited_traffic,
+            remaining_bytes: auth.remaining_bytes,
+            speed_limit_mbs: auth.speed_limit_mbs,
+            activated_at: String::new(),
+            license_key_masked: String::new(),
+            expires_at: auth.expires_at.clone(),
+            days_remaining: auth.days_remaining,
+            bound_device_count: auth.bound_device_count,
+            max_device_count: auth.max_device_count,
+            unbind_quota: auth.unbind_quota,
+            unbind_remaining: auth.unbind_remaining,
+            license_history: Vec::new(),
+        })
+    });
 
     let snap = {
         let mut core = lock_state(&state)?;
@@ -642,6 +796,276 @@ pub async fn login(
             core.push_log("WARN", &format!("failed to persist credentials: {err}"));
         }
     }
+    let _ = session_store::save_login_meta(
+        &data_dir,
+        &PersistedLoginMeta {
+            saved_server: snap.login_prefs.saved_server.clone(),
+            saved_account: snap.login_prefs.saved_account.clone(),
+            remember_password: snap.login_prefs.remember_password,
+            auto_login: snap.login_prefs.auto_login,
+            agreed_terms: true,
+        },
+    );
+    if req.auto_login {
+        let persisted = PersistedSession {
+            server: server.clone(),
+            username: account.clone(),
+            access_token: login_dto.access_token,
+            refresh_token: login_dto.refresh_token,
+            pw_key_hex: encode_hex(&pw_key),
+            remember_password: snap.login_prefs.remember_password,
+            auto_login: true,
+            cached_profile,
+        };
+        if let Err(err) = session_store::save_session(&data_dir, &machine_id, &persisted) {
+            if let Ok(mut core) = lock_state(&state) {
+                core.push_log("WARN", &format!("failed to persist session token: {err}"));
+            }
+        }
+    } else {
+        session_store::clear_session(&data_dir);
+    }
+    crate::tray::sync_tray(&app);
+    resize_and_center(&app, MAIN_WIDTH, MAIN_HEIGHT);
+    Ok(snap)
+}
+
+#[tauri::command]
+pub async fn restore_session(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tunnel_rt: State<'_, TunnelRuntime>,
+) -> Result<AppSnapshot, String> {
+    let data_dir = stannum_core::paths::data_dir();
+    let (machine_id, current_snap) = {
+        let core = lock_state(&state)?;
+        (core.device.machine_id.clone(), core.snapshot())
+    };
+    let Some(mut session) = session_store::load_session(&data_dir, &machine_id) else {
+        return Ok(current_snap);
+    };
+    if !session.auto_login {
+        return Ok(current_snap);
+    }
+    let Some(pw_key) = session.pw_key_bytes() else {
+        session_store::clear_session(&data_dir);
+        return Ok(current_snap);
+    };
+    let now_unix = stannum_protocol::now_unix_ms() / 1000;
+    if let Some(exp) = session_store::extract_token_exp_unix(&session.refresh_token) {
+        if now_unix >= exp {
+            session_store::clear_session(&data_dir);
+            if let Ok(mut core) = lock_state(&state) {
+                core.push_log("INFO", "persisted refresh token expired locally; cleared session");
+            }
+            return Err("登录已过期，请重新登录".to_string());
+        }
+    }
+
+    let server = normalize_server_address(&session.server);
+    let (tls_verify, already_trusted, tls_policy) = {
+        let core = lock_state(&state)?;
+        let trusted = core.has_trusted_cert_for_server(&server)?;
+        let policy = tunnel_runtime::build_tls_policy_for_server(&app, &core, &server)?;
+        (core.settings.tls_verify, trusted, policy)
+    };
+
+    let probe = match probe_server_hi(&server, &tls_policy, APP_VERSION_TAG, &machine_id).await {
+        Ok(p) => p,
+        Err(detail) => {
+            if let Ok(mut core) = lock_state(&state) {
+                core.push_log("WARN", &format!("restore_session /api/hi error: {detail}"));
+            }
+            if tls_verify && (already_trusted && is_tls_security_mismatch(&detail) || is_untrusted_cert_error(&detail)) {
+                return Ok(current_snap);
+            }
+            // Transient network unreachable: restore encrypted cached snapshot when refresh_token is valid.
+            if let Some(cached) = session.cached_profile.clone() {
+                tunnel_rt
+                    .set_tokens(session.access_token.clone(), session.refresh_token.clone())
+                    .await;
+                tunnel_rt
+                    .set_credentials(RemoteCredentials {
+                        server: server.clone(),
+                        username: session.username.clone(),
+                        pw_key,
+                        machine_id: machine_id.clone(),
+                    })
+                    .await;
+                let snap = lock_state(&state)?.apply_restored_session(
+                    &server,
+                    &session.username,
+                    session.remember_password,
+                    true,
+                    &cached,
+                );
+                let _ = app.emit("state://updated", &snap);
+                crate::tray::sync_tray(&app);
+                resize_and_center(&app, MAIN_WIDTH, MAIN_HEIGHT);
+                return Ok(snap);
+            }
+            return Ok(current_snap);
+        }
+    };
+
+    tunnel_rt
+        .set_server_probe_cache(server.clone(), probe.clock_skew_ms, probe.api_enc_pubkey)
+        .await;
+
+    let version_mismatch = if probe.force_update {
+        true
+    } else if !probe.required_client_version.trim().is_empty() {
+        compare_versions(APP_VERSION_TAG, &probe.required_client_version) != Some(Ordering::Equal)
+            && !tunnel_rt
+                .is_server_compatible(&server, &probe.hi.server_version)
+                .await
+    } else {
+        false
+    };
+    if version_mismatch {
+        let loc = AppLocale::from_app(&app);
+        let msg = loc.err_client_outdated().to_string();
+        let _ = app.emit(
+            "server://force-update",
+            serde_json::json!({
+                "server": server,
+                "currentVersion": APP_VERSION_TAG,
+                "requiredVersion": probe.required_client_version,
+                "latestVersion": probe.latest_version_display,
+                "minClientVersion": probe.hi.min_client_version,
+                "serverVersion": probe.hi.server_version,
+                "forceUpdate": true,
+                "reason": probe.force_update_reason.map(|r| r.as_str()),
+                "message": msg,
+            }),
+        );
+        return Ok(current_snap);
+    }
+
+    let (mut status, mut prof_env) = tls_encrypted_request::<ServerProfileView>(
+        &server,
+        &tls_policy,
+        "GET",
+        "/api/v1/profile",
+        APP_VERSION_TAG,
+        &machine_id,
+        probe.clock_skew_ms,
+        &probe.api_enc_pubkey,
+        Some(&session.access_token),
+        b"",
+    )
+    .await
+    .map_err(|e| e)?;
+
+    if status == 401 {
+        let (r_status, r_env) = tls_encrypted_post_json::<RefreshBody, RefreshTokenResponse>(
+            &server,
+            &tls_policy,
+            "/api/v1/auth/refresh",
+            APP_VERSION_TAG,
+            &machine_id,
+            probe.clock_skew_ms,
+            &probe.api_enc_pubkey,
+            None,
+            &RefreshBody {
+                refresh_token: session.refresh_token.clone(),
+            },
+        )
+        .await?;
+        if r_status == 200 && r_env.status == ApiStatus::Success {
+            if let Some(pair) = r_env.data {
+                session.access_token = pair.access_token;
+                session.refresh_token = pair.refresh_token;
+                let _ = session_store::save_session(&data_dir, &machine_id, &session);
+                let retry = tls_encrypted_request::<ServerProfileView>(
+                    &server,
+                    &tls_policy,
+                    "GET",
+                    "/api/v1/profile",
+                    APP_VERSION_TAG,
+                    &machine_id,
+                    probe.clock_skew_ms,
+                    &probe.api_enc_pubkey,
+                    Some(&session.access_token),
+                    b"",
+                )
+                .await?;
+                status = retry.0;
+                prof_env = retry.1;
+            }
+        } else {
+            session_store::clear_session(&data_dir);
+            let msg = r_env
+                .message
+                .unwrap_or_else(|| "登录已过期，请重新登录".to_string());
+            if let Ok(mut core) = lock_state(&state) {
+                core.push_log("WARN", &format!("restore_session refresh rejected status={r_status}"));
+            }
+            return Err(msg);
+        }
+    }
+
+    if status == 401 || status == 403 {
+        session_store::clear_session(&data_dir);
+        let msg = prof_env
+            .message
+            .unwrap_or_else(|| "登录已过期，请重新登录".to_string());
+        return Err(msg);
+    }
+    if status != 200 || prof_env.status != ApiStatus::Success {
+        if let Some(cached) = session.cached_profile.clone() {
+            tunnel_rt
+                .set_tokens(session.access_token.clone(), session.refresh_token.clone())
+                .await;
+            tunnel_rt
+                .set_credentials(RemoteCredentials {
+                    server: server.clone(),
+                    username: session.username.clone(),
+                    pw_key,
+                    machine_id: machine_id.clone(),
+                })
+                .await;
+            let snap = lock_state(&state)?.apply_restored_session(
+                &server,
+                &session.username,
+                session.remember_password,
+                true,
+                &cached,
+            );
+            let _ = app.emit("state://updated", &snap);
+            crate::tray::sync_tray(&app);
+            resize_and_center(&app, MAIN_WIDTH, MAIN_HEIGHT);
+            return Ok(snap);
+        }
+        return Ok(current_snap);
+    }
+
+    let profile = prof_env
+        .data
+        .ok_or_else(|| "服务端未返回用户资料".to_string())?;
+    let cached = profile.to_cached_profile();
+    session.cached_profile = Some(cached.clone());
+    let _ = session_store::save_session(&data_dir, &machine_id, &session);
+
+    tunnel_rt
+        .set_tokens(session.access_token.clone(), session.refresh_token.clone())
+        .await;
+    tunnel_rt
+        .set_credentials(RemoteCredentials {
+            server: server.clone(),
+            username: session.username.clone(),
+            pw_key,
+            machine_id,
+        })
+        .await;
+    let snap = lock_state(&state)?.apply_restored_session(
+        &server,
+        &session.username,
+        session.remember_password,
+        true,
+        &cached,
+    );
+    let _ = app.emit("state://updated", &snap);
     crate::tray::sync_tray(&app);
     resize_and_center(&app, MAIN_WIDTH, MAIN_HEIGHT);
     Ok(snap)
@@ -830,7 +1254,9 @@ pub async fn logout(
                     ctx.clock_offset_ms,
                     &ctx.api_enc_pubkey,
                     Some(&token),
-                    &LogoutBody { refresh_token: None },
+                    &LogoutBody {
+                        refresh_token: ctx.refresh_token,
+                    },
                 )
                 .await;
             }
@@ -838,9 +1264,23 @@ pub async fn logout(
     }
 
     tunnel_rt.clear_credentials().await;
+    let data_dir = stannum_core::paths::data_dir();
+    session_store::clear_session(&data_dir);
     let snap = lock_state(&state)?.logout(clear_saved_password);
     if clear_saved_password {
-        credentials::clear_credentials(&stannum_core::paths::data_dir());
+        credentials::clear_credentials(&data_dir);
+        session_store::clear_login_meta(&data_dir);
+    } else {
+        let _ = session_store::save_login_meta(
+            &data_dir,
+            &PersistedLoginMeta {
+                saved_server: snap.login_prefs.saved_server.clone(),
+                saved_account: snap.login_prefs.saved_account.clone(),
+                remember_password: snap.login_prefs.remember_password,
+                auto_login: snap.login_prefs.auto_login,
+                agreed_terms: snap.login_prefs.agreed_terms,
+            },
+        );
     }
     if let Some(rules_win) = app.get_webview_window("split-rules") {
         let _ = rules_win.close();
@@ -959,7 +1399,7 @@ pub async fn change_password(
 ) -> Result<(), String> {
     let body = ChangePasswordBody {
         current_password: req.current_password,
-        new_password: req.new_password,
+        new_password: req.new_password.clone(),
         confirm_password: req.confirm_password,
     };
     let _: serde_json::Value = api_write_required(
@@ -971,6 +1411,28 @@ pub async fn change_password(
         Some(&body),
     )
     .await?;
+    let (username, machine_id, should_save_creds, prefs_snapshot) = {
+        let mut core = lock_state(&state)?;
+        if core.login_prefs.remember_password {
+            core.login_prefs.saved_password = req.new_password.clone();
+        }
+        (
+            core.profile.username.clone(),
+            core.device.machine_id.clone(),
+            core.login_prefs.remember_password,
+            core.login_prefs.clone(),
+        )
+    };
+    let new_pw_key = derive_password_key(&username, &req.new_password);
+    tunnel_rt.update_pw_key(new_pw_key).await;
+    let data_dir = stannum_core::paths::data_dir();
+    if let Some(mut sess) = session_store::load_session(&data_dir, &machine_id) {
+        sess.pw_key_hex = encode_hex(&new_pw_key);
+        let _ = session_store::save_session(&data_dir, &machine_id, &sess);
+    }
+    if should_save_creds {
+        let _ = credentials::save_or_clear(&data_dir, &prefs_snapshot);
+    }
     Ok(())
 }
 
@@ -990,6 +1452,7 @@ pub async fn unbind_device(
     )
     .await?;
     tunnel_rt.quit_check(&app).await;
+    session_store::clear_session(&stannum_core::paths::data_dir());
     let snap = lock_state(&state)?.apply_remote_unbind(res.unbind_remaining, res.unbind_quota);
     crate::tray::sync_tray(&app);
     Ok(snap)

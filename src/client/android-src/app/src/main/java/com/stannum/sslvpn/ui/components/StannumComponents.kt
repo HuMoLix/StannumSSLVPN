@@ -92,6 +92,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -297,11 +298,11 @@ fun StannumMetaPill(
     val c = LocalStannumColors.current
     Row(
         modifier = modifier
-            .height(26.dp)
+            .heightIn(min = 26.dp)
             .clip(CircleShape)
             .background(c.surface)
             .border(1.dp, c.borderSubtle, CircleShape)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -313,12 +314,18 @@ fun StannumMetaPill(
                     .background(dotColor),
             )
         }
-        TabularMonoText(
+        Text(
             text = text,
             color = textColor,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
         )
     }
 }

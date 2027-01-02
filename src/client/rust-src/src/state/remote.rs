@@ -1,6 +1,7 @@
 use stannum_protocol::{AuthResponse, QuotaSyncPayload, TunnelAssignConfig};
 
 use crate::models::{AppSnapshot, ConnectionStatus, LicenseKeyRecord, LoginRequest};
+use crate::session_store::CachedProfileSnapshot;
 use crate::tunnel::TunnelTelemetrySnapshot;
 
 use super::{CoreState, MAX_HISTORY_POINTS, MAX_SERVER_HISTORY};
@@ -85,6 +86,73 @@ impl CoreState {
         self.profile.max_device_count = max_device_count;
         self.device.unbind_quota = unbind_quota;
         self.device.unbind_remaining = unbind_remaining;
+    }
+
+    pub fn apply_restored_session(
+        &mut self,
+        server: &str,
+        username: &str,
+        remember_password: bool,
+        auto_login: bool,
+        profile: &CachedProfileSnapshot,
+    ) -> AppSnapshot {
+        let server = server.trim();
+        let account = username.trim();
+        let should_remember = remember_password || auto_login;
+
+        self.login_prefs.saved_server = server.to_string();
+        self.login_prefs.remember_password = should_remember;
+        self.login_prefs.auto_login = auto_login;
+        if should_remember {
+            self.login_prefs.saved_account = account.to_string();
+        }
+        self.login_prefs.agreed_terms = true;
+
+        if !server.is_empty() {
+            self.login_prefs
+                .server_history
+                .retain(|h| !h.eq_ignore_ascii_case(server));
+            self.login_prefs
+                .server_history
+                .insert(0, server.to_string());
+            self.login_prefs.server_history.truncate(MAX_SERVER_HISTORY);
+            self.persist_server_history();
+        }
+
+        self.authenticated = true;
+        self.profile.username = account.to_string();
+        self.profile.role = profile.role.clone();
+        self.profile.unlimited_access = profile.unlimited_access;
+        self.profile.speed_limit_mbs = profile.speed_limit_mbs;
+        self.profile.activated_at = profile.activated_at.clone();
+        self.profile.license_key_masked = profile.license_key_masked.clone();
+        self.profile.license_key_full = profile
+            .license_history
+            .first()
+            .map(|h| h.license_key.clone())
+            .unwrap_or_default();
+        self.profile.license_history = profile.license_history.clone();
+        self.profile.expires_at = profile.expires_at.clone();
+        self.profile.days_remaining = profile.days_remaining;
+        self.profile.bound_device_count = profile.bound_device_count;
+        self.profile.max_device_count = profile.max_device_count;
+
+        self.device.bound = true;
+        self.device.unbind_quota = profile.unbind_quota;
+        self.device.unbind_remaining = profile.unbind_remaining;
+
+        self.connection.server_address = server.to_string();
+        self.connection.username = account.to_string();
+        self.connection.unlimited_traffic = profile.unlimited_access;
+        self.connection.remaining_bytes = profile.remaining_bytes;
+        self.reset_reconnect_state(true);
+        self.mark_offline();
+
+        self.push_log(
+            "INFO",
+            &format!("restored authenticated session from persisted token user={account} server={server}"),
+        );
+        self.snapshot()
     }
 
     pub fn apply_remote_connecting(&mut self) -> AppSnapshot {

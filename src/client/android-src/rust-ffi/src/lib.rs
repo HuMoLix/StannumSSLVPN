@@ -12,6 +12,9 @@ use stannum_core::build_info::{APP_VERSION_TAG, BUILD_HASH};
 use stannum_core::models::{
     AppSplitRule, ConnectionStatus, LicenseKeyRecord, LoginRequest, ProxyMode, TunnelMode,
 };
+use stannum_core::session_store::{
+    self, CachedProfileSnapshot, PersistedLoginMeta, PersistedSession,
+};
 use stannum_core::state::CoreState;
 use stannum_core::tunnel::{
     attach_raw_fd_and_start, authenticate_remote, dial_tunnel, fetch_server_certificate,
@@ -21,8 +24,8 @@ use stannum_core::tunnel::{
 };
 use stannum_core::version::compare_versions;
 use stannum_protocol::{
-    derive_password_key, normalize_server_address, ApiStatus, ChangePasswordBody,
-    InspectedServerCert, LoginBody, LoginResponseDto, LogoutBody, RegisterBody,
+    derive_password_key, encode_hex, normalize_server_address, ApiStatus, ChangePasswordBody,
+    InspectedServerCert, LoginBody, LoginResponseDto, LogoutBody, RefreshBody, RegisterBody,
     TlsVerificationPolicy, UnbindResultDto, UserSummaryDto,
 };
 use tokio::runtime::Runtime;
@@ -291,11 +294,22 @@ struct SessionHolder {
     creds: Option<MobileCredentials>,
     server_addr: Option<String>,
     access_token: Option<String>,
+    refresh_token: Option<String>,
     api_enc_pubkey: Option<[u8; 32]>,
     clock_skew_ms: i64,
     pending_dial: Option<DialedTunnel>,
     active_handle: Option<Arc<TunnelHandle>>,
     pending_certs: HashMap<String, InspectedServerCert>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RefreshTokenResponse {
+    access_token: String,
+    refresh_token: String,
+    #[serde(default)]
+    #[allow(dead_code)]
+    expires_in_secs: u64,
 }
 
 fn is_tls_security_mismatch(detail: &str) -> bool {
@@ -327,9 +341,21 @@ fn to_mobile_cert_challenge(cert: &InspectedServerCert) -> MobileCertChallenge {
 #[serde(rename_all = "camelCase")]
 struct RemoteProfileView {
     #[serde(default)]
+    role: String,
+    #[serde(default)]
+    unlimited_access: bool,
+    #[serde(default)]
+    remaining_bytes: i128,
+    #[serde(default)]
+    speed_limit_mbs: Option<u32>,
+    #[serde(default)]
     activated_at: String,
     #[serde(default)]
     license_key_masked: String,
+    #[serde(default)]
+    expires_at: String,
+    #[serde(default)]
+    days_remaining: i32,
     #[serde(default)]
     bound_device_count: u32,
     #[serde(default)]
@@ -340,6 +366,26 @@ struct RemoteProfileView {
     unbind_remaining: u32,
     #[serde(default)]
     license_history: Vec<LicenseKeyRecord>,
+}
+
+impl RemoteProfileView {
+    fn to_cached_profile(&self) -> CachedProfileSnapshot {
+        CachedProfileSnapshot {
+            role: self.role.clone(),
+            unlimited_access: self.unlimited_access,
+            remaining_bytes: self.remaining_bytes,
+            speed_limit_mbs: self.speed_limit_mbs,
+            activated_at: self.activated_at.clone(),
+            license_key_masked: self.license_key_masked.clone(),
+            expires_at: self.expires_at.clone(),
+            days_remaining: self.days_remaining,
+            bound_device_count: self.bound_device_count,
+            max_device_count: self.max_device_count,
+            unbind_quota: self.unbind_quota,
+            unbind_remaining: self.unbind_remaining,
+            license_history: self.license_history.clone(),
+        }
+    }
 }
 
 fn to_mobile_snapshot(core: &CoreState) -> MobileSnapshot {
@@ -426,6 +472,7 @@ fn build_tls_policy(core: &CoreState, server: &str) -> Result<TlsVerificationPol
 #[derive(uniffi::Object)]
 pub struct StannumMobileClient {
     rt: Runtime,
+    data_dir: PathBuf,
     device_name: String,
     core: Arc<Mutex<CoreState>>,
     session: Arc<Mutex<SessionHolder>>,
@@ -433,6 +480,69 @@ pub struct StannumMobileClient {
 }
 
 impl StannumMobileClient {
+    pub(crate) fn try_refresh_access_token(&self) -> Result<String, MobileError> {
+        let (server, refresh_token, api_enc_pubkey, clock_skew_ms) = {
+            let sess = self.session.lock().map_err(|_| MobileError::StateError {
+                detail: "会话锁不可用".to_string(),
+            })?;
+            let server = sess.server_addr.clone().ok_or_else(|| MobileError::AuthFailed {
+                detail: "请先登录服务器".to_string(),
+            })?;
+            let rt = sess.refresh_token.clone().ok_or_else(|| MobileError::AuthFailed {
+                detail: "登录已过期，请重新登录".to_string(),
+            })?;
+            let pk = sess.api_enc_pubkey.ok_or_else(|| MobileError::AuthFailed {
+                detail: "缺少服务端加密公钥，请重新登录".to_string(),
+            })?;
+            (server, rt, pk, sess.clock_skew_ms)
+        };
+        let (tls_policy, machine_id) = {
+            let core = self.lock_core()?;
+            (build_tls_policy(&core, &server)?, core.device.machine_id.clone())
+        };
+        let (status, env) = self
+            .rt
+            .block_on(tls_encrypted_post_json::<RefreshBody, RefreshTokenResponse>(
+                &server,
+                &tls_policy,
+                "/api/v1/auth/refresh",
+                APP_VERSION_TAG,
+                &machine_id,
+                clock_skew_ms,
+                &api_enc_pubkey,
+                None,
+                &RefreshBody { refresh_token },
+            ))
+            .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+
+        if status != 200 || env.status != ApiStatus::Success {
+            if status == 401 || status == 403 {
+                session_store::clear_session(&self.data_dir);
+            }
+            let msg = env
+                .message
+                .unwrap_or_else(|| "登录已过期，请重新登录".to_string());
+            return Err(if status == 403 {
+                MobileError::Banned { detail: msg }
+            } else {
+                MobileError::AuthFailed { detail: msg }
+            });
+        }
+        let pair = env.data.ok_or_else(|| MobileError::AuthFailed {
+            detail: "服务端未返回刷新令牌".to_string(),
+        })?;
+        if let Ok(mut sess) = self.session.lock() {
+            sess.access_token = Some(pair.access_token.clone());
+            sess.refresh_token = Some(pair.refresh_token.clone());
+        }
+        if let Some(mut saved) = session_store::load_session(&self.data_dir, &machine_id) {
+            saved.access_token = pair.access_token.clone();
+            saved.refresh_token = pair.refresh_token;
+            let _ = session_store::save_session(&self.data_dir, &machine_id, &saved);
+        }
+        Ok(pair.access_token)
+    }
+
     fn emit_snapshot(&self, snap: MobileSnapshot) {
         if let Ok(guard) = self.listener.lock() {
             if let Some(cb) = guard.as_ref() {
@@ -472,8 +582,17 @@ impl StannumMobileClient {
         let _ = fs::create_dir_all(&logs_path);
 
         let mut core = CoreState::default();
-        core.set_device_machine_id(device_id);
+        core.set_device_machine_id(device_id.clone());
         core.configure_dirs(data_path.clone(), logs_path);
+        if let Some(saved) = session_store::load_session(&data_path, &device_id) {
+            if saved.auto_login {
+                core.login_prefs.saved_server = saved.server.clone();
+                core.login_prefs.saved_account = saved.username.clone();
+                core.login_prefs.remember_password = true;
+                core.login_prefs.auto_login = true;
+                core.login_prefs.agreed_terms = true;
+            }
+        }
 
         let rt = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -483,6 +602,7 @@ impl StannumMobileClient {
 
         Arc::new(Self {
             rt,
+            data_dir: data_path,
             device_name: if device_name.trim().is_empty() {
                 "Android".to_string()
             } else {
@@ -734,22 +854,44 @@ impl StannumMobileClient {
             .ok()
             .and_then(|(st, e)| (st == 200 && e.status == ApiStatus::Success).then_some(e.data).flatten());
 
+        let cached_profile = profile_opt
+            .as_ref()
+            .map(RemoteProfileView::to_cached_profile)
+            .or_else(|| {
+                Some(CachedProfileSnapshot {
+                    role: auth.role.clone(),
+                    unlimited_access: auth.unlimited_traffic,
+                    remaining_bytes: auth.remaining_bytes,
+                    speed_limit_mbs: auth.speed_limit_mbs,
+                    activated_at: String::new(),
+                    license_key_masked: String::new(),
+                    expires_at: auth.expires_at.clone(),
+                    days_remaining: auth.days_remaining,
+                    bound_device_count: auth.bound_device_count,
+                    max_device_count: auth.max_device_count,
+                    unbind_quota: auth.unbind_quota,
+                    unbind_remaining: auth.unbind_remaining,
+                    license_history: Vec::new(),
+                })
+            });
+
         if let Ok(mut sess) = self.session.lock() {
             sess.server_addr = Some(server.clone());
-            sess.access_token = Some(login_dto.access_token);
+            sess.access_token = Some(login_dto.access_token.clone());
+            sess.refresh_token = Some(login_dto.refresh_token.clone());
             sess.api_enc_pubkey = Some(probe.api_enc_pubkey);
             sess.clock_skew_ms = probe.clock_skew_ms;
             sess.creds = Some(MobileCredentials {
                 server: server.clone(),
                 username: account.clone(),
                 pw_key,
-                machine_id,
+                machine_id: machine_id.clone(),
             });
         }
 
         let req = LoginRequest {
-            server,
-            account,
+            server: server.clone(),
+            account: account.clone(),
             password,
             remember_password,
             auto_login,
@@ -771,7 +913,287 @@ impl StannumMobileClient {
             }
             to_mobile_snapshot(&core)
         };
+        let _ = session_store::save_login_meta(
+            &self.data_dir,
+            &PersistedLoginMeta {
+                saved_server: snap.saved_server.clone(),
+                saved_account: snap.saved_account.clone(),
+                remember_password: snap.remember_password,
+                auto_login: snap.auto_login,
+                agreed_terms: true,
+            },
+        );
+        if auto_login {
+            let persisted = PersistedSession {
+                server,
+                username: account,
+                access_token: login_dto.access_token,
+                refresh_token: login_dto.refresh_token,
+                pw_key_hex: encode_hex(&pw_key),
+                remember_password: snap.remember_password,
+                auto_login: true,
+                cached_profile,
+            };
+            let _ = session_store::save_session(&self.data_dir, &machine_id, &persisted);
+        } else {
+            session_store::clear_session(&self.data_dir);
+        }
         self.emit_stage("", "");
+        self.emit_snapshot(snap.clone());
+        Ok(snap)
+    }
+
+    pub fn has_saved_session(&self) -> bool {
+        let machine_id = match self.core.lock() {
+            Ok(c) => c.device.machine_id.clone(),
+            Err(_) => return false,
+        };
+        let Some(sess) = session_store::load_session(&self.data_dir, &machine_id) else {
+            return false;
+        };
+        if !sess.auto_login || sess.pw_key_bytes().is_none() {
+            return false;
+        }
+        if let Some(exp) = session_store::extract_token_exp_unix(&sess.refresh_token) {
+            if stannum_protocol::now_unix_ms() / 1000 >= exp {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub fn restore_session(&self) -> Result<MobileSnapshot, MobileError> {
+        let machine_id = self.lock_core()?.device.machine_id.clone();
+        let Some(mut saved) = session_store::load_session(&self.data_dir, &machine_id) else {
+            return Ok(self.get_snapshot());
+        };
+        if !saved.auto_login {
+            return Ok(self.get_snapshot());
+        }
+        let Some(pw_key) = saved.pw_key_bytes() else {
+            session_store::clear_session(&self.data_dir);
+            return Ok(self.get_snapshot());
+        };
+        if let Some(exp) = session_store::extract_token_exp_unix(&saved.refresh_token) {
+            if stannum_protocol::now_unix_ms() / 1000 >= exp {
+                session_store::clear_session(&self.data_dir);
+                return Err(MobileError::AuthFailed {
+                    detail: "登录已过期，请重新登录".to_string(),
+                });
+            }
+        }
+
+        let server = normalize_server_address(&saved.server);
+        let (tls_verify, already_trusted, tls_policy) = {
+            let core = self.lock_core()?;
+            let trusted = core
+                .has_trusted_cert_for_server(&server)
+                .map_err(|e| MobileError::CertMismatch { detail: e })?;
+            (
+                core.settings.tls_verify,
+                trusted,
+                build_tls_policy(&core, &server)?,
+            )
+        };
+
+        let probe = match self
+            .rt
+            .block_on(probe_server_hi(&server, &tls_policy, APP_VERSION_TAG, &machine_id))
+        {
+            Ok(p) => p,
+            Err(detail) => {
+                if let Ok(mut core) = self.core.lock() {
+                    core.push_log("WARN", &format!("restore_session /api/hi error: {detail}"));
+                }
+                if tls_verify
+                    && ((already_trusted && is_tls_security_mismatch(&detail))
+                        || is_untrusted_cert_error(&detail))
+                {
+                    return Ok(self.get_snapshot());
+                }
+                // Transient offline startup: keep session.enc and hydrate cached profile.
+                if let Some(cached) = saved.cached_profile.clone() {
+                    if let Ok(mut sess) = self.session.lock() {
+                        sess.server_addr = Some(server.clone());
+                        sess.access_token = Some(saved.access_token.clone());
+                        sess.refresh_token = Some(saved.refresh_token.clone());
+                        sess.creds = Some(MobileCredentials {
+                            server: server.clone(),
+                            username: saved.username.clone(),
+                            pw_key,
+                            machine_id: machine_id.clone(),
+                        });
+                    }
+                    let snap = {
+                        let mut core = self.lock_core()?;
+                        core.apply_restored_session(
+                            &server,
+                            &saved.username,
+                            saved.remember_password,
+                            true,
+                            &cached,
+                        );
+                        to_mobile_snapshot(&core)
+                    };
+                    self.emit_snapshot(snap.clone());
+                    return Ok(snap);
+                }
+                return Ok(self.get_snapshot());
+            }
+        };
+
+        if probe.force_update {
+            return Err(MobileError::ForceUpdateRequired {
+                detail: probe
+                    .update_message
+                    .unwrap_or_else(|| "客户端版本过旧，请更新后重试".to_string()),
+            });
+        }
+
+        let (mut status, mut env) = self
+            .rt
+            .block_on(tls_encrypted_request::<RemoteProfileView>(
+                &server,
+                &tls_policy,
+                "GET",
+                "/api/v1/profile",
+                APP_VERSION_TAG,
+                &machine_id,
+                probe.clock_skew_ms,
+                &probe.api_enc_pubkey,
+                Some(&saved.access_token),
+                b"",
+            ))
+            .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+
+        if status == 401 {
+            let (r_status, r_env) = self
+                .rt
+                .block_on(tls_encrypted_post_json::<RefreshBody, RefreshTokenResponse>(
+                    &server,
+                    &tls_policy,
+                    "/api/v1/auth/refresh",
+                    APP_VERSION_TAG,
+                    &machine_id,
+                    probe.clock_skew_ms,
+                    &probe.api_enc_pubkey,
+                    None,
+                    &RefreshBody {
+                        refresh_token: saved.refresh_token.clone(),
+                    },
+                ))
+                .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+            if r_status == 200 && r_env.status == ApiStatus::Success {
+                if let Some(pair) = r_env.data {
+                    saved.access_token = pair.access_token;
+                    saved.refresh_token = pair.refresh_token;
+                    let _ = session_store::save_session(&self.data_dir, &machine_id, &saved);
+                    let retry = self
+                        .rt
+                        .block_on(tls_encrypted_request::<RemoteProfileView>(
+                            &server,
+                            &tls_policy,
+                            "GET",
+                            "/api/v1/profile",
+                            APP_VERSION_TAG,
+                            &machine_id,
+                            probe.clock_skew_ms,
+                            &probe.api_enc_pubkey,
+                            Some(&saved.access_token),
+                            b"",
+                        ))
+                        .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+                    status = retry.0;
+                    env = retry.1;
+                }
+            } else {
+                session_store::clear_session(&self.data_dir);
+                let msg = r_env
+                    .message
+                    .unwrap_or_else(|| "登录已过期，请重新登录".to_string());
+                return Err(if r_status == 403 {
+                    MobileError::Banned { detail: msg }
+                } else {
+                    MobileError::AuthFailed { detail: msg }
+                });
+            }
+        }
+
+        if status == 401 || status == 403 {
+            session_store::clear_session(&self.data_dir);
+            let msg = env
+                .message
+                .unwrap_or_else(|| "登录已过期，请重新登录".to_string());
+            return Err(if status == 403 {
+                MobileError::Banned { detail: msg }
+            } else {
+                MobileError::AuthFailed { detail: msg }
+            });
+        }
+
+        if status != 200 || env.status != ApiStatus::Success {
+            if let Some(cached) = saved.cached_profile.clone() {
+                if let Ok(mut sess) = self.session.lock() {
+                    sess.server_addr = Some(server.clone());
+                    sess.access_token = Some(saved.access_token.clone());
+                    sess.refresh_token = Some(saved.refresh_token.clone());
+                    sess.api_enc_pubkey = Some(probe.api_enc_pubkey);
+                    sess.clock_skew_ms = probe.clock_skew_ms;
+                    sess.creds = Some(MobileCredentials {
+                        server: server.clone(),
+                        username: saved.username.clone(),
+                        pw_key,
+                        machine_id: machine_id.clone(),
+                    });
+                }
+                let snap = {
+                    let mut core = self.lock_core()?;
+                    core.apply_restored_session(
+                        &server,
+                        &saved.username,
+                        saved.remember_password,
+                        true,
+                        &cached,
+                    );
+                    to_mobile_snapshot(&core)
+                };
+                self.emit_snapshot(snap.clone());
+                return Ok(snap);
+            }
+            return Ok(self.get_snapshot());
+        }
+
+        let profile = env.data.ok_or_else(|| MobileError::ServerInvalid {
+            detail: "服务端未返回用户资料".to_string(),
+        })?;
+        let cached = profile.to_cached_profile();
+        saved.cached_profile = Some(cached.clone());
+        let _ = session_store::save_session(&self.data_dir, &machine_id, &saved);
+
+        if let Ok(mut sess) = self.session.lock() {
+            sess.server_addr = Some(server.clone());
+            sess.access_token = Some(saved.access_token.clone());
+            sess.refresh_token = Some(saved.refresh_token.clone());
+            sess.api_enc_pubkey = Some(probe.api_enc_pubkey);
+            sess.clock_skew_ms = probe.clock_skew_ms;
+            sess.creds = Some(MobileCredentials {
+                server: server.clone(),
+                username: saved.username.clone(),
+                pw_key,
+                machine_id,
+            });
+        }
+        let snap = {
+            let mut core = self.lock_core()?;
+            core.apply_restored_session(
+                &server,
+                &saved.username,
+                saved.remember_password,
+                true,
+                &cached,
+            );
+            to_mobile_snapshot(&core)
+        };
         self.emit_snapshot(snap.clone());
         Ok(snap)
     }
@@ -873,13 +1295,14 @@ impl StannumMobileClient {
             let ctx = (
                 sess.server_addr.clone(),
                 sess.access_token.take(),
+                sess.refresh_token.take(),
                 sess.api_enc_pubkey,
                 sess.clock_skew_ms,
             );
             sess.creds = None;
             ctx
         };
-        if let (Some(server), Some(token), Some(pk), skew) = logout_ctx {
+        if let (Some(server), Some(token), refresh_opt, Some(pk), skew) = logout_ctx {
             if let Ok((tls_policy, fp)) = self
                 .lock_core()
                 .and_then(|c| Ok((build_tls_policy(&c, &server)?, c.device.machine_id.clone())))
@@ -893,15 +1316,32 @@ impl StannumMobileClient {
                     skew,
                     &pk,
                     Some(&token),
-                    &LogoutBody { refresh_token: None },
+                    &LogoutBody {
+                        refresh_token: refresh_opt,
+                    },
                 ));
             }
         }
+        session_store::clear_session(&self.data_dir);
         let snap = {
             let mut core = self.lock_core()?;
             core.logout(clear_saved_password);
             to_mobile_snapshot(&core)
         };
+        if clear_saved_password {
+            session_store::clear_login_meta(&self.data_dir);
+        } else {
+            let _ = session_store::save_login_meta(
+                &self.data_dir,
+                &PersistedLoginMeta {
+                    saved_server: snap.saved_server.clone(),
+                    saved_account: snap.saved_account.clone(),
+                    remember_password: snap.remember_password,
+                    auto_login: snap.auto_login,
+                    agreed_terms: true,
+                },
+            );
+        }
         self.emit_snapshot(snap.clone());
         Ok(snap)
     }
@@ -922,6 +1362,20 @@ impl StannumMobileClient {
         };
         let _: serde_json::Value =
             self.api_write_required("POST", "/api/v1/auth/password", Some(&body))?;
+        let (username, machine_id) = {
+            let core = self.lock_core()?;
+            (core.profile.username.clone(), core.device.machine_id.clone())
+        };
+        let new_pw_key = derive_password_key(&username, &body.new_password);
+        if let Ok(mut sess) = self.session.lock() {
+            if let Some(ref mut creds) = sess.creds {
+                creds.pw_key = new_pw_key;
+            }
+        }
+        if let Some(mut saved) = session_store::load_session(&self.data_dir, &machine_id) {
+            saved.pw_key_hex = encode_hex(&new_pw_key);
+            let _ = session_store::save_session(&self.data_dir, &machine_id, &saved);
+        }
         Ok(())
     }
 
@@ -933,6 +1387,7 @@ impl StannumMobileClient {
                 None,
             )?;
         let _ = self.disconnect();
+        session_store::clear_session(&self.data_dir);
         let snap = {
             let mut core = self.lock_core()?;
             core.apply_remote_unbind(res.unbind_remaining, res.unbind_quota);
@@ -1655,6 +2110,65 @@ mod tests {
             .unwrap()
             .has_trusted_cert_for_server("192.168.100.10:4433")
             .unwrap());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn mobile_client_tracks_persisted_auto_login_session() {
+        let root = temp_dir("session");
+        let data = root.join("data");
+        let logs = root.join("logs");
+        let mid = "SN-AND-SESSION-001".to_string();
+
+        let client = StannumMobileClient::new(
+            data.to_string_lossy().to_string(),
+            logs.to_string_lossy().to_string(),
+            mid.clone(),
+            "Pixel 9".to_string(),
+        );
+        assert!(!client.has_saved_session());
+
+        // Valid future refresh_token exp (eyJleHAiOjIwMDAwMDAwMDB9 = {"exp":2000000000}).
+        let saved = PersistedSession {
+            server: "192.168.233.10:4433".to_string(),
+            username: "alice".to_string(),
+            access_token: "acc.sig".to_string(),
+            refresh_token: "eyJleHAiOjIwMDAwMDAwMDB9.sig".to_string(),
+            pw_key_hex: encode_hex(&[0x42; 32]),
+            remember_password: true,
+            auto_login: true,
+            cached_profile: None,
+        };
+        session_store::save_session(&data, &mid, &saved).unwrap();
+
+        let reloaded = StannumMobileClient::new(
+            data.to_string_lossy().to_string(),
+            logs.to_string_lossy().to_string(),
+            mid.clone(),
+            "Pixel 9".to_string(),
+        );
+        assert!(reloaded.has_saved_session());
+        let snap = reloaded.get_snapshot();
+        assert!(snap.auto_login);
+        assert_eq!(snap.saved_account, "alice");
+        assert_eq!(snap.saved_server, "192.168.233.10:4433");
+
+        // Expired refresh_token must return false from has_saved_session.
+        let expired = PersistedSession {
+            server: saved.server.clone(),
+            username: saved.username.clone(),
+            access_token: saved.access_token.clone(),
+            refresh_token: "eyJleHAiOjEwMDAwMDAwMDB9.sig".to_string(),
+            pw_key_hex: saved.pw_key_hex.clone(),
+            remember_password: saved.remember_password,
+            auto_login: saved.auto_login,
+            cached_profile: saved.cached_profile.clone(),
+        };
+        session_store::save_session(&data, &mid, &expired).unwrap();
+        assert!(!reloaded.has_saved_session());
+
+        session_store::clear_session(&data);
+        assert!(!reloaded.has_saved_session());
         let _ = fs::remove_dir_all(&root);
     }
 }

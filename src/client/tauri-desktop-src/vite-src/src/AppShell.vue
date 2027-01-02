@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
-import { useMessage } from 'naive-ui';
+import { useMessage, NSpin } from 'naive-ui';
 import {
   changePassword,
   checkUpdate,
@@ -19,6 +19,7 @@ import {
   register,
   rejectServerCertificate,
   removeServerHistory,
+  restoreSession,
   subscribeCloseRequested,
   subscribeLoginStage,
   subscribeServerCertTrust,
@@ -91,6 +92,7 @@ const pendingLoginReq = ref<LoginRequest | null>(null);
 const pendingRegisterReq = ref<RegisterRequest | null>(null);
 const loginViewRef = ref<InstanceType<typeof LoginView> | null>(null);
 const registerViewRef = ref<InstanceType<typeof RegisterView> | null>(null);
+const restoringSession = ref(false);
 
 let unlisten: (() => void) | undefined;
 let unlistenUpdater: (() => void) | undefined;
@@ -150,6 +152,26 @@ onMounted(async () => {
     certModalOpen.value = true;
     certModalBusy.value = false;
   });
+  if (!snap.value.authenticated && snap.value.loginPrefs.autoLogin) {
+    restoringSession.value = true;
+    try {
+      const next = await restoreSession();
+      snap.value = next;
+      syncLocaleSetting(next.settings.language);
+      if (next.authenticated) {
+        activeTab.value = 'connection';
+      }
+    } catch (err) {
+      const msg = typeof err === 'string' ? err : '';
+      restoringSession.value = false;
+      await nextTick();
+      if (msg) {
+        loginViewRef.value?.setLoginError(msg);
+      }
+    } finally {
+      restoringSession.value = false;
+    }
+  }
 });
 
 onUnmounted(() => {
@@ -456,8 +478,15 @@ function handleCopy(text: string, label: string) {
     <template v-if="snap">
       <LoginBackdrop v-if="!snap.authenticated" />
 
+      <div
+        v-if="!snap.authenticated && restoringSession"
+        style="position: relative; z-index: 2; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;"
+      >
+        <NSpin size="large" />
+      </div>
+
       <LoginView
-        v-if="!snap.authenticated && authView === 'login'"
+        v-else-if="!snap.authenticated && authView === 'login'"
         ref="loginViewRef"
         :login-prefs="snap.loginPrefs"
         :version-text="footerText"

@@ -221,6 +221,18 @@ pub fn run() {
                 if credentials::load_into_prefs(&data_dir, &mut core.login_prefs) {
                     core.push_log("INFO", "loaded persisted credentials from disk");
                 }
+                if let Some(sess) =
+                    stannum_core::session_store::load_session(&data_dir, &core.device.machine_id)
+                {
+                    if sess.auto_login {
+                        core.login_prefs.saved_server = sess.server.clone();
+                        core.login_prefs.saved_account = sess.username.clone();
+                        core.login_prefs.remember_password = true;
+                        core.login_prefs.auto_login = true;
+                        core.login_prefs.agreed_terms = true;
+                        core.push_log("INFO", "detected persisted auto-login session token on disk");
+                    }
+                }
                 core.settings.auto_start = autostart::is_enabled();
                 if std::env::args().any(|a| a == "--autostart") {
                     core.push_log("INFO", "launched via Windows autostart (--autostart)");
@@ -233,6 +245,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::login,
+            commands::restore_session,
             commands::register,
             commands::remove_server_history,
             commands::trust_server_certificate,

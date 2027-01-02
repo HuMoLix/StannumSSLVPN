@@ -4,7 +4,7 @@ use super::auth::LoginPrefs;
 use super::connection::{ConnectionInfo, GatewayOption};
 use super::settings::{AppSettings, TrustedServerCert};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LicenseKeyRecord {
     pub index: u32,

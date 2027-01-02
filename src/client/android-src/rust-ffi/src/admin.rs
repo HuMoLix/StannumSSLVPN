@@ -361,8 +361,8 @@ impl StannumMobileClient {
         &self,
         path: &str,
     ) -> Result<Resp, MobileError> {
-        let ctx = self.authed_api_context()?;
-        let (status, env) = self
+        let mut ctx = self.authed_api_context()?;
+        let (mut status, mut env) = self
             .rt
             .block_on(tls_encrypted_request::<Resp>(
                 &ctx.server,
@@ -377,6 +377,28 @@ impl StannumMobileClient {
                 b"",
             ))
             .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+        if status == 401 {
+            if let Ok(new_token) = self.try_refresh_access_token() {
+                ctx.token = new_token;
+                let retry = self
+                    .rt
+                    .block_on(tls_encrypted_request::<Resp>(
+                        &ctx.server,
+                        &ctx.tls_policy,
+                        "GET",
+                        path,
+                        stannum_core::build_info::APP_VERSION_TAG,
+                        &ctx.machine_id,
+                        ctx.clock_skew_ms,
+                        &ctx.api_enc_pubkey,
+                        Some(&ctx.token),
+                        b"",
+                    ))
+                    .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+                status = retry.0;
+                env = retry.1;
+            }
+        }
         if status < 200 || status >= 300 || env.status != ApiStatus::Success {
             let detail = env
                 .message
@@ -398,14 +420,14 @@ impl StannumMobileClient {
         path: &str,
         body: Option<&Req>,
     ) -> Result<Resp, MobileError> {
-        let ctx = self.authed_api_context()?;
+        let mut ctx = self.authed_api_context()?;
         let plain = match body {
             Some(b) => serde_json::to_vec(b).map_err(|e| MobileError::InvalidInput {
                 detail: e.to_string(),
             })?,
             None => Vec::new(),
         };
-        let (status, env) = self
+        let (mut status, mut env) = self
             .rt
             .block_on(tls_encrypted_request::<Resp>(
                 &ctx.server,
@@ -420,6 +442,28 @@ impl StannumMobileClient {
                 &plain,
             ))
             .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+        if status == 401 {
+            if let Ok(new_token) = self.try_refresh_access_token() {
+                ctx.token = new_token;
+                let retry = self
+                    .rt
+                    .block_on(tls_encrypted_request::<Resp>(
+                        &ctx.server,
+                        &ctx.tls_policy,
+                        method,
+                        path,
+                        stannum_core::build_info::APP_VERSION_TAG,
+                        &ctx.machine_id,
+                        ctx.clock_skew_ms,
+                        &ctx.api_enc_pubkey,
+                        Some(&ctx.token),
+                        &plain,
+                    ))
+                    .map_err(|e| MobileError::ServerInvalid { detail: e })?;
+                status = retry.0;
+                env = retry.1;
+            }
+        }
         if status < 200 || status >= 300 || env.status != ApiStatus::Success {
             let detail = env
                 .message

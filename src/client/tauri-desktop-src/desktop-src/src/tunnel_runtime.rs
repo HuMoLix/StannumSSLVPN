@@ -62,6 +62,7 @@ impl Drop for RemoteCredentials {
 pub struct ApiSessionContext {
     pub server: String,
     pub access_token: Option<String>,
+    pub refresh_token: Option<String>,
     pub api_enc_pubkey: [u8; 32],
     pub clock_offset_ms: i64,
 }
@@ -138,6 +139,13 @@ impl TunnelRuntime {
         inner.refresh_token = None;
     }
 
+    pub async fn update_pw_key(&self, new_pw_key: [u8; 32]) {
+        let mut inner = self.inner.lock().await;
+        if let Some(ref mut creds) = inner.creds {
+            creds.pw_key = new_pw_key;
+        }
+    }
+
     pub async fn set_tokens(&self, access_token: String, refresh_token: String) {
         let mut inner = self.inner.lock().await;
         inner.access_token = Some(access_token);
@@ -160,6 +168,7 @@ impl TunnelRuntime {
         Some(ApiSessionContext {
             server: inner.server_addr.clone()?,
             access_token: inner.access_token.clone(),
+            refresh_token: inner.refresh_token.clone(),
             api_enc_pubkey: inner.api_enc_pubkey?,
             clock_offset_ms: inner.clock_offset_ms,
         })

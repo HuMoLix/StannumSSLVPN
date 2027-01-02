@@ -83,8 +83,34 @@ class StannumRepository(
     private val _adminSnapshot = MutableStateFlow<MobileAdminSnapshot?>(null)
     val adminSnapshot: StateFlow<MobileAdminSnapshot?> = _adminSnapshot.asStateFlow()
 
+    private val _restoringSession = MutableStateFlow(client.hasSavedSession())
+    val restoringSession: StateFlow<Boolean> = _restoringSession.asStateFlow()
+
     init {
         client.setListener(this)
+        if (_restoringSession.value) {
+            scope.launch { restoreSessionOnStartup() }
+        }
+    }
+
+    private suspend fun restoreSessionOnStartup() {
+        try {
+            runCatching { client.restoreSession() }
+                .onSuccess { restored -> _snapshot.value = restored }
+                .onFailure { err ->
+                    when (err) {
+                        is MobileException.ForceUpdateRequired -> {
+                            _forceUpdateNotice.value = err.displayMessage()
+                        }
+                        is MobileException.Banned, is MobileException.AuthFailed -> {
+                            showToast(err.displayMessage() ?: "登录已过期，请重新登录", ToastTone.ERROR)
+                        }
+                        else -> Unit
+                    }
+                }
+        } finally {
+            _restoringSession.value = false
+        }
     }
 
     override fun onSnapshot(snapshot: MobileSnapshot) {
@@ -190,7 +216,7 @@ class StannumRepository(
             _forceUpdateNotice.value = null
             client.login(server, account, password, rememberPassword, autoLogin)
         }.onSuccess {
-            savePasswordIfNeeded(rememberPassword, password)
+            savePasswordIfNeeded(rememberPassword || autoLogin, password)
             _snapshot.value = it
         }.onFailure { err ->
             _stage.value = StageNotice()
@@ -242,6 +268,10 @@ class StannumRepository(
     suspend fun changePassword(newPassword: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             client.changePassword(newPassword)
+        }.onSuccess {
+            if (prefs.contains(KEY_SAVED_PWD)) {
+                savePasswordIfNeeded(true, newPassword)
+            }
         }.onFailure { err ->
             showToast(err.displayMessage() ?: "修改密码失败", ToastTone.ERROR)
         }

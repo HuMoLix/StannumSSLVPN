@@ -64,3 +64,36 @@ fn remember_password_persists_across_normal_logout_and_clears_when_requested() {
     assert!(cleared.login_prefs.saved_account.is_empty());
     assert!(cleared.login_prefs.saved_password.is_empty());
 }
+
+#[test]
+fn apply_restored_session_hydrates_auth_profile_and_prefs() {
+    let mut s = CoreState::default();
+    let cached = crate::session_store::CachedProfileSnapshot {
+        role: "VIP".to_string(),
+        unlimited_access: false,
+        remaining_bytes: 5000,
+        speed_limit_mbs: Some(30),
+        activated_at: "2027-01-01_12-00".to_string(),
+        license_key_masked: "STN-****-9999".to_string(),
+        expires_at: "2027-12-31 23:59".to_string(),
+        days_remaining: 300,
+        bound_device_count: 1,
+        max_device_count: 3,
+        unbind_quota: 10,
+        unbind_remaining: 9,
+        license_history: Vec::new(),
+    };
+    let snap = s.apply_restored_session("192.168.233.10:4433", "vip_user", true, true, &cached);
+    assert!(snap.authenticated);
+    assert_eq!(snap.profile.username, "vip_user");
+    assert_eq!(snap.profile.role, "VIP");
+    assert_eq!(snap.profile.max_device_count, 3);
+    assert_eq!(snap.device.unbind_quota, 10);
+    assert_eq!(snap.device.unbind_remaining, 9);
+    assert_eq!(snap.connection.remaining_bytes, 5000);
+    assert!(snap.device.bound);
+    assert!(snap.login_prefs.auto_login);
+    assert!(snap.login_prefs.remember_password);
+    assert_eq!(snap.login_prefs.saved_account, "vip_user");
+    assert_eq!(snap.connection.status, ConnectionStatus::Offline);
+}
